@@ -76,6 +76,20 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late GoRouter _router;
+  bool _logoStarted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!isNibi || _logoStarted) return;
+    _logoStarted = true;
+    // Keep the launch screen until WebKit can paint the logo in frame one.
+    final binding = WidgetsBinding.instance;
+    binding.deferFirstFrame();
+    precacheImage(const AssetImage('assets/nibi.png'), context)
+        .timeout(const Duration(seconds: 3), onTimeout: () {})
+        .whenComplete(binding.allowFirstFrame);
+  }
   final PushNotificationService? _pushService = kIsWeb
       ? null
       : PushNotificationService();

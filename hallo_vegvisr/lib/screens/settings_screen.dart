@@ -23,7 +23,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
-    _loadVersion();
+    _appVersion = const String.fromEnvironment('HALLO_APP_VERSION');
+    if (_appVersion.isEmpty) _loadVersion();
   }
 
   Future<void> _loadVersion() async {
@@ -186,6 +187,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: const Text('App Version'),
               subtitle: Text(_appVersion.isEmpty ? 'Loading...' : _appVersion),
             ),
+            if (kIsWeb) ...[
+              const ListTile(
+                leading: Icon(Icons.cloud_outlined, color: Color(0xFF4f6d7a)),
+                title: Text('Web release'),
+                subtitle: Text(String.fromEnvironment(
+                  'HALLO_WEB_RELEASE',
+                  defaultValue: 'Development',
+                )),
+              ),
+              const ListTile(
+                leading: Icon(Icons.memory, color: Color(0xFF4f6d7a)),
+                title: Text('Active engine'),
+                subtitle: Text(bool.fromEnvironment('dart.tool.dart2wasm')
+                    ? 'WebAssembly'
+                    : 'JavaScript'),
+              ),
+            ],
             ListTile(
               leading: const Icon(
                 Icons.description_outlined,

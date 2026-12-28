@@ -1,0 +1,45 @@
+name: HelloVegvisr browser build
+
+on:
+  push:
+    branches: [webassembly]
+    paths:
+      - 'hallo_vegvisr/**'
+      - '.github/workflows/flutter-web.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: hallo_vegvisr
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Flutter 3.50.4
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.4-stable.tar.xz -o flutter.tar.xz
+          echo '42e2c5ae1fb14b1653570b17d5f7b30d11cc3fb412d03e695ef8150bb8abf468  flutter.tar.xz' | sha256sum -c -
+          tar -xf flutter.tar.xz
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter test --no-pub test/widget_test.dart
+      - run: flutter test --no-pub --platform chrome --wasm test/media_web_test.dart
+      - run: flutter build web --no-pub --wasm --no-web-resources-cdn
+      - name: Check static bundle
+        run: |
+          for file in index.html _headers flutter_bootstrap.js main.dart.wasm main.dart.js main.dart.mjs canvaskit/skwasm.wasm; do
+            test -s "build/web/$file"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HelloVegvisr-Web
+          path: hallo_vegvisr/build/web/
+          if-no-files-found: error
+          retention-days: 14

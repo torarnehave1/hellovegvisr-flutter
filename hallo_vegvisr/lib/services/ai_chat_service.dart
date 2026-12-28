@@ -1,3 +1,4 @@
+import 'package:cross_file/cross_file.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:firebase_ai/firebase_ai.dart';
@@ -191,7 +192,7 @@ class AiChatService {
   }
 
   Future<Map<String, dynamic>> transcribeOpenAiAudio({
-    required String filePath,
+    required XFile file,
     String? userId,
   }) async {
     try {
@@ -208,15 +209,15 @@ class AiChatService {
         'webm': 'audio/webm',
       };
 
-      String ext = filePath.split('.').last.toLowerCase();
-      return await _uploadTranscription(filePath, userId, allowed, ext);
+      final ext = file.name.split('.').last.toLowerCase();
+      return await _uploadTranscription(file, userId, allowed, ext);
     } catch (e) {
       return {'success': false, 'error': 'OpenAI transcription error: $e'};
     }
   }
 
   Future<Map<String, dynamic>> _uploadTranscription(
-    String filePath,
+    XFile file,
     String? userId,
     Map<String, String> allowed,
     String ext,
@@ -240,9 +241,11 @@ class AiChatService {
     }
     request.fields['model'] = 'whisper-1';
     request.files.add(
-      await http.MultipartFile.fromPath(
+      http.MultipartFile(
         'file',
-        filePath,
+        file.openRead(),
+        await file.length(),
+        filename: file.name,
         contentType: MediaType.parse(contentType),
       ),
     );

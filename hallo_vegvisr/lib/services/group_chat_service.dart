@@ -1,5 +1,7 @@
 import 'dart:convert';
-import 'dart:io';
+import 'package:cross_file/cross_file.dart';
+import '../media/upload_io.dart'
+    if (dart.library.js_interop) '../media/upload_web.dart';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
@@ -64,12 +66,12 @@ class GroupChatService {
     throw Exception('$action failed (HTTP $statusCode): $snippet');
   }
 
-  Future<Map<String, dynamic>> uploadMediaStream({
+  Future<Map<String, dynamic>> uploadPickedMedia({
     required String groupId,
     required String userId,
     required String phone,
     String? email,
-    required Stream<List<int>> stream,
+    required XFile file,
     required int length,
     required String fileName,
     required String contentType,
@@ -82,98 +84,40 @@ class GroupChatService {
       '${email != null && email.isNotEmpty ? '&email=${Uri.encodeComponent(email)}' : ''}',
     );
 
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15);
-    try {
-      final request = await client
-          .postUrl(uri)
-          .timeout(const Duration(seconds: 15));
-      request.headers.set(HttpHeaders.contentTypeHeader, contentType);
-      request.headers.set('X-File-Name', fileName);
-      request.contentLength = length;
-
-      onCancel?.call(() {
-        try {
-          request.abort();
-        } catch (_) {
-          // ignore
-        }
-        client.close(force: true);
-      });
-
-      // Stream (no full buffering) + progress.
-      var sent = 0;
-      var sinceFlush = 0;
-      const flushEveryBytes = 1024 * 1024; // 1MB
-      await for (final chunk in stream.timeout(const Duration(minutes: 10))) {
-        request.add(chunk);
-        sent += chunk.length;
-        sinceFlush += chunk.length;
-        if (sinceFlush >= flushEveryBytes) {
-          sinceFlush = 0;
-          await request.flush();
-        }
-        onProgress?.call(sent, length);
-      }
-      onProgress?.call(length, length);
-      final response = await request.close().timeout(
-        const Duration(minutes: 15),
-      );
-
-      final body = await utf8.decoder
-          .bind(response)
-          .join()
-          .timeout(const Duration(minutes: 2));
-
-      final data = _tryDecodeJson(body);
-      if (response.statusCode != 200) {
-        if (data != null && data['error'] != null) {
-          throw Exception(
-            'Upload failed (HTTP ${response.statusCode}): ${data['error']}',
-          );
-        }
-        _throwHttpFailure(
-          action: 'Upload',
-          statusCode: response.statusCode,
-          body: body,
-        );
-      }
-      if (data == null) {
-        _throwHttpFailure(
-          action: 'Upload',
-          statusCode: response.statusCode,
-          body: body,
-        );
-      }
-      if (data['success'] != true) {
-        throw Exception(data['error'] ?? 'Failed to upload media');
-      }
-      return Map<String, dynamic>.from(data);
-    } finally {
-      client.close(force: true);
-    }
-  }
-
-  Future<Map<String, dynamic>> uploadMediaFile({
-    required String groupId,
-    required String userId,
-    required String phone,
-    String? email,
-    required File file,
-    required String fileName,
-    required String contentType,
-  }) async {
-    final length = await file.length();
-    return uploadMediaStream(
-      groupId: groupId,
-      userId: userId,
-      phone: phone,
-      email: email,
-      stream: file.openRead(),
-      length: length,
-      fileName: fileName,
-      contentType: contentType,
+    final response = await postMedia(
+      uri,
+      file,
+      length,
+      fileName,
+      contentType,
+      onProgress,
+      onCancel,
     );
+    final body = response.body;
+    final data = _tryDecodeJson(body);
+    if (response.statusCode != 200) {
+      if (data != null && data['error'] != null) {
+        throw Exception(
+          'Upload failed (HTTP ${response.statusCode}): ${data['error']}',
+        );
+      }
+      _throwHttpFailure(
+        action: 'Upload',
+        statusCode: response.statusCode,
+        body: body,
+      );
+    }
+    if (data == null) {
+      _throwHttpFailure(
+        action: 'Upload',
+        statusCode: response.statusCode,
+        body: body,
+      );
+    }
+    if (data['success'] != true) {
+      throw Exception(data['error'] ?? 'Failed to upload media');
+    }
+    return Map<String, dynamic>.from(data);
   }
 
   Future<Map<String, dynamic>> uploadMedia({

@@ -1,20 +1,19 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import '../media/media_io.dart'
+    if (dart.library.js_interop) '../media/media_web.dart'
+    as media;
 import 'package:record/record.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:video_player/video_player.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
 import '../services/auth_service.dart';
 import '../services/group_chat_service.dart';
 import '../services/voice_note_service.dart';
@@ -276,6 +275,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   }) {
     final lower = fileName.toLowerCase();
     if (isVideo) {
+      if (lower.endsWith('.webm')) return 'video/webm';
       if (lower.endsWith('.mov')) return 'video/quicktime';
       if (lower.endsWith('.mkv')) return 'video/x-matroska';
       return 'video/mp4';
@@ -353,22 +353,22 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
         () async {
           // Duration (best-effort)
           try {
-            final controller = VideoPlayerController.file(File(picked.path));
-            await controller.initialize().timeout(const Duration(seconds: 3));
-            videoDurationMs = controller.value.duration.inMilliseconds;
-            await controller.dispose();
+            final controller = media.localVideo(picked.path);
+            try {
+              await controller.initialize().timeout(const Duration(seconds: 3));
+              videoDurationMs = controller.value.duration.inMilliseconds;
+            } finally {
+              await controller.dispose();
+            }
           } catch (_) {
             videoDurationMs = null;
           }
 
           Uint8List? thumbBytes;
           try {
-            thumbBytes = await VideoThumbnail.thumbnailData(
-              video: picked.path,
-              imageFormat: ImageFormat.JPEG,
-              maxWidth: 512,
-              quality: 75,
-            ).timeout(const Duration(seconds: 3));
+            thumbBytes = await media
+                .videoPoster(picked.path)
+                .timeout(const Duration(seconds: 3));
           } catch (_) {
             thumbBytes = null;
           }
@@ -450,14 +450,12 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
         });
       }
 
-      final upload = await _chatService.uploadMediaStream(
+      final upload = await _chatService.uploadPickedMedia(
         groupId: widget.groupId,
         userId: _userId!,
         phone: _phone!,
         email: _email,
-        stream: isVideo
-            ? picked.openRead()
-            : Stream<List<int>>.fromIterable([imageBytes!]),
+        file: picked,
         length: isVideo
             ? (pickedLength ?? await picked.length())
             : imageBytes!.length,
@@ -989,19 +987,8 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
       return;
     }
 
-    final dir = await getTemporaryDirectory();
-    final path =
-        '${dir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
-
     await _draftPlayer.stop();
-    await _recorder.start(
-      const RecordConfig(
-        encoder: AudioEncoder.aacLc,
-        bitRate: 128000,
-        sampleRate: 44100,
-      ),
-      path: path,
-    );
+    await media.startRecording(_recorder, 'voice');
 
     setState(() {
       _recording = true;
@@ -1053,14 +1040,14 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
       });
       _scrollToBottom(force: true);
 
-      final file = File(path);
+      final file = await media.recordingFile(path);
       final bytes = await file.readAsBytes();
-      final fileName = path.split('/').last;
+      final fileName = file.name;
       final uploadResult = await _voiceNoteService.uploadVoiceNote(
         chatId: widget.groupId,
         bytes: bytes,
         fileName: fileName,
-        contentType: 'audio/mp4',
+        contentType: file.mimeType ?? 'audio/mp4',
       );
       final audioUrl = uploadResult['audioUrl']?.toString() ?? '';
       if (audioUrl.isEmpty) {
@@ -1131,6 +1118,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
           _messages.add(message);
         }
         _lastMessageId = message['id'] as int;
+        media.releaseRecording(_pendingVoicePath);
         _pendingVoicePath = null;
         _pendingVoiceDurationMs = null;
         _sendVoiceWithTranscript = false;
@@ -1153,6 +1141,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   }
 
   void _discardPendingVoice() {
+    media.releaseRecording(_pendingVoicePath);
     setState(() {
       _pendingVoicePath = null;
       _pendingVoiceDurationMs = null;
@@ -1194,31 +1183,9 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     }
 
     await _draftPlayer.stop();
-    await _draftPlayer.play(DeviceFileSource(path));
+    await _draftPlayer.play(kIsWeb ? UrlSource(path) : DeviceFileSource(path));
     if (!mounted) return;
     setState(() => _isDraftPlaying = true);
-  }
-
-  Future<File?> _downloadVoiceToDocuments(
-    String audioUrl, {
-    String? fileName,
-  }) async {
-    if (audioUrl.isEmpty) return null;
-    final dir = await getApplicationDocumentsDirectory();
-    final safeName = (fileName?.isNotEmpty == true ? fileName! : 'voice-note')
-        .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-    final filePath = '${dir.path}/$safeName';
-    final file = File(filePath);
-    if (await file.exists()) {
-      return file;
-    }
-
-    final response = await http.get(Uri.parse(audioUrl));
-    if (response.statusCode != 200) {
-      throw Exception('Failed to download audio (${response.statusCode})');
-    }
-    await file.writeAsBytes(response.bodyBytes);
-    return file;
   }
 
   Future<void> _shareVoiceMessage(Map<String, dynamic> message) async {
@@ -1227,12 +1194,12 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     final messageId = message['id']?.toString() ?? 'voice';
     final fileName = 'voice-$messageId.m4a';
     try {
-      final file = await _downloadVoiceToDocuments(
-        audioUrl,
-        fileName: fileName,
-      );
-      if (file == null) return;
-      await Share.shareXFiles([XFile(file.path)], text: 'Voice message');
+      final file = await media.voiceForSharing(audioUrl, fileName);
+      try {
+        await Share.shareXFiles([file], text: 'Voice message');
+      } finally {
+        if (kIsWeb) media.releaseRecording(file.path);
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -1665,6 +1632,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     _scrollDayOverlayTimer?.cancel();
     _messageController.dispose();
     _scrollController.dispose();
+    media.releaseRecording(_pendingVoicePath);
     _recorder.dispose();
     _audioPlayer.dispose();
     _draftPlayer.dispose();

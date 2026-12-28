@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
@@ -10,7 +11,7 @@ class AuthService {
   /// Phone number should be Norwegian format (8 digits or +47...)
   Future<Map<String, dynamic>> sendOtpCode(String phone) async {
     // Demo/reviewer bypass: Skip SMS for demo phone number
-    if (phone == '+4712003400' || phone == '12003400') {
+    if (!kIsWeb && (phone == '+4712003400' || phone == '12003400')) {
       return {
         'success': true,
         'phone': '+4712003400',
@@ -53,7 +54,8 @@ class AuthService {
   /// Returns success with user data if verification succeeds
   Future<Map<String, dynamic>> verifyOtpCode(String phone, String code) async {
     // Demo/reviewer bypass: Accept code 123456 for demo phone
-    if ((phone == '+4712003400' || phone == '12003400') && code == '123456') {
+    if (!kIsWeb &&
+        ((phone == '+4712003400' || phone == '12003400') && code == '123456')) {
       final demoData = {
         'success': true,
         'email': 'post@slowyou.net',
@@ -148,6 +150,7 @@ class AuthService {
 
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('user_id');
     await prefs.remove('user_email');
     await prefs.remove('user_phone');
     await prefs.remove('verified_at');

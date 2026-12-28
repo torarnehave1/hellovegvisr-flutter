@@ -46,19 +46,22 @@ void updateAppTheme(BrandingConfig branding) {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Firebase (will fail gracefully if not configured)
-  try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-    firebaseInitialized = true;
-    // Setup background message handler only if Firebase is initialized
-    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-  } catch (e) {
-    // Firebase not configured - push notifications will be disabled
-    debugPrint('Firebase not configured: $e');
+  // The web target uses the SMS worker and has no Firebase web project.
+  if (!kIsWeb) {
+    try {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+      firebaseInitialized = true;
+      // Setup background message handler only if Firebase is initialized
+      FirebaseMessaging.onBackgroundMessage(
+        _firebaseMessagingBackgroundHandler,
+      );
+    } catch (e) {
+      // Firebase not configured - push notifications will be disabled
+      debugPrint('Firebase not configured: $e');
+    }
   }
-
   runApp(const MyApp());
 }
 

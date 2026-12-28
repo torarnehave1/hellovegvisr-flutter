@@ -1,12 +1,15 @@
+import 'package:cross_file/cross_file.dart';
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import '../media/media_io.dart'
+    if (dart.library.js_interop) '../media/media_web.dart'
+    as media;
 import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -707,6 +710,7 @@ class _GraphAiScreenState extends State<GraphAiScreen> {
     _aiScrollController.dispose();
     _contentController.dispose();
     _titleController.dispose();
+    media.releaseRecording(_voiceDraftPath);
     _recorder.dispose();
     _voiceDraftPlayer.dispose();
     super.dispose();
@@ -744,13 +748,14 @@ class _GraphAiScreenState extends State<GraphAiScreen> {
                 Navigator.pop(context);
               },
             ),
-            ListTile(
-              title: const Text('Gemini (Firebase AI)'),
-              onTap: () {
-                _setAiProvider('gemini');
-                Navigator.pop(context);
-              },
-            ),
+            if (!kIsWeb)
+              ListTile(
+                title: const Text('Gemini (Firebase AI)'),
+                onTap: () {
+                  _setAiProvider('gemini');
+                  Navigator.pop(context);
+                },
+              ),
             ListTile(
               title: const Text('OpenAI (GPT)'),
               onTap: () {
@@ -1121,10 +1126,13 @@ class _GraphAiScreenState extends State<GraphAiScreen> {
     }
     if (_aiImageAnalyzing) return;
 
-    final picked = await FilePicker.platform.pickFiles(type: FileType.image);
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      withData: kIsWeb,
+    );
     if (picked == null || picked.files.isEmpty) return;
     final file = picked.files.first;
-    if (file.path == null) {
+    if (kIsWeb ? file.bytes == null : file.path == null) {
       setState(() {
         _aiImageAnalysisError = 'Unable to access the selected file.';
       });
@@ -1145,7 +1153,7 @@ class _GraphAiScreenState extends State<GraphAiScreen> {
 
     try {
       final userId = await _authService.getUserId();
-      final bytes = await File(file.path!).readAsBytes();
+      final bytes = file.bytes ?? await file.xFile.readAsBytes();
       final mimeType = file.extension != null
           ? 'image/${file.extension!.toLowerCase()}'
           : 'image/png';
@@ -1193,6 +1201,7 @@ class _GraphAiScreenState extends State<GraphAiScreen> {
 
     final picked = await FilePicker.platform.pickFiles(
       type: FileType.custom,
+      withData: kIsWeb,
       allowedExtensions: [
         'mp3',
         'wav',
@@ -1208,27 +1217,32 @@ class _GraphAiScreenState extends State<GraphAiScreen> {
     );
     if (picked == null || picked.files.isEmpty) return;
     final file = picked.files.first;
-    if (file.path == null) {
+    if (kIsWeb ? file.bytes == null : file.path == null) {
       setState(() {
         _aiAudioError = 'Unable to access the selected file.';
       });
       return;
     }
 
-    await _transcribeAiAudioPath(file.path!, file.name);
+    final audio = file.xFile;
+    try {
+      await _transcribeAiFile(audio);
+    } finally {
+      if (kIsWeb) media.releaseRecording(audio.path);
+    }
   }
 
-  Future<void> _transcribeAiAudioPath(String path, String name) async {
+  Future<void> _transcribeAiFile(XFile file) async {
     setState(() {
       _aiAudioTranscribing = true;
       _aiAudioError = '';
       _aiAudioText = '';
-      _aiAudioFileName = name;
+      _aiAudioFileName = file.name;
     });
 
     final userId = await _authService.getUserId();
     final result = await _aiChatService.transcribeOpenAiAudio(
-      filePath: path,
+      file: file,
       userId: userId,
     );
 
@@ -1265,7 +1279,14 @@ class _GraphAiScreenState extends State<GraphAiScreen> {
       final path = await _recorder.stop();
       setState(() => _aiRecording = false);
       if (path != null && path.isNotEmpty) {
-        await _transcribeAiAudioPath(path, 'Recording');
+        try {
+          final file = await media.recordingFile(path);
+          if (mounted) await _transcribeAiFile(file);
+        } catch (e) {
+          if (mounted) setState(() => _aiAudioError = 'Recording failed: $e');
+        } finally {
+          media.releaseRecording(path);
+        }
       } else {
         setState(() {
           _aiAudioError = 'Recording failed to save.';
@@ -1282,18 +1303,7 @@ class _GraphAiScreenState extends State<GraphAiScreen> {
       return;
     }
 
-    final dir = await getTemporaryDirectory();
-    final path =
-        '${dir.path}/recording_${DateTime.now().millisecondsSinceEpoch}.m4a';
-
-    await _recorder.start(
-      const RecordConfig(
-        encoder: AudioEncoder.aacLc,
-        bitRate: 128000,
-        sampleRate: 44100,
-      ),
-      path: path,
-    );
+    await media.startRecording(_recorder, 'recording');
 
     setState(() {
       _aiAudioError = '';
@@ -1345,18 +1355,7 @@ class _GraphAiScreenState extends State<GraphAiScreen> {
       return;
     }
 
-    final dir = await getTemporaryDirectory();
-    final path =
-        '${dir.path}/voice_ai_${DateTime.now().millisecondsSinceEpoch}.m4a';
-
-    await _recorder.start(
-      const RecordConfig(
-        encoder: AudioEncoder.aacLc,
-        bitRate: 128000,
-        sampleRate: 44100,
-      ),
-      path: path,
-    );
+    await media.startRecording(_recorder, 'voice_ai');
 
     setState(() {
       _voiceError = '';
@@ -1388,14 +1387,14 @@ class _GraphAiScreenState extends State<GraphAiScreen> {
     try {
       final userId = await _authService.getUserId();
       final chatId = _graphId ?? userId ?? 'ai-assistant';
-      final file = File(path);
+      final file = await media.recordingFile(path);
       final bytes = await file.readAsBytes();
-      final fileName = path.split('/').last;
+      final fileName = file.name;
       final uploadResult = await _voiceNoteService.uploadVoiceNote(
         chatId: chatId,
         bytes: bytes,
         fileName: fileName,
-        contentType: 'audio/mp4',
+        contentType: file.mimeType ?? 'audio/mp4',
       );
       final audioUrl = uploadResult['audioUrl']?.toString();
       final objectKey = uploadResult['objectKey']?.toString();
@@ -1410,6 +1409,7 @@ class _GraphAiScreenState extends State<GraphAiScreen> {
       await _sendAiPrompt(text);
       if (!mounted) return;
       setState(() {
+        media.releaseRecording(_voiceDraftPath);
         _voiceDraftPath = null;
         _voiceDraftDurationMs = null;
       });
@@ -1426,6 +1426,7 @@ class _GraphAiScreenState extends State<GraphAiScreen> {
   }
 
   void _discardAiVoiceDraft() {
+    media.releaseRecording(_voiceDraftPath);
     setState(() {
       _voiceDraftPath = null;
       _voiceDraftDurationMs = null;
@@ -1446,7 +1447,9 @@ class _GraphAiScreenState extends State<GraphAiScreen> {
     }
 
     await _voiceDraftPlayer.stop();
-    await _voiceDraftPlayer.play(DeviceFileSource(path));
+    await _voiceDraftPlayer.play(
+      kIsWeb ? UrlSource(path) : DeviceFileSource(path),
+    );
     if (!mounted) return;
     setState(() => _voiceDraftPlaying = true);
   }

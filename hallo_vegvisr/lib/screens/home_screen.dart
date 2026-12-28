@@ -174,7 +174,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Build the logo widget - uses mobileAppLogo if available, then logoUrl, otherwise the Vegvisr mark
   Widget _buildLogo() {
-    if (isNibi) return const VegvisrLogo(size: 140);
+    if (isNibi) {
+      return TweenAnimationBuilder<double>(
+        duration: const Duration(milliseconds: 350),
+        tween: Tween(begin: 0.0, end: 1.0),
+        curve: Curves.easeOut,
+        builder: (_, opacity, child) => Opacity(opacity: opacity, child: child),
+        child: const VegvisrLogo(size: 140),
+      );
+    }
     final logoUrl = _branding.effectiveMobileLogoUrl;
     if (_branding.hasCustomBranding && logoUrl != null) {
       return Column(

@@ -5,15 +5,15 @@
   const url = new URL(location.href);
   const mode = url.searchParams.get('engine');
   const compare = mode === 'wasm' || mode === 'js';
-  // Use Flutter's normal defaults for the Home Screen icon and shared chat links.
-  // The opt-in still requires Flutter's Wasm and WebGL capability checks.
-  const config = {};
+  // Prefer Wasm on compatible Android and Apple devices, including Home Screen.
+  // Flutter still probes browser features and automatically selects CanvasKit
+  // when Dart-to-Wasm or WebGL support is missing.
+  const config = {wasmAllowList: {webkit: true}};
   if (mode === 'js') config.renderer = 'canvaskit';
-  if (mode === 'wasm') config.wasmAllowList = {webkit: true};
 
   let started = false;
   function retryWithJavaScript(error) {
-    if (started || mode !== 'wasm') throw error;
+    if (started || mode === 'js') throw error;
     // A new document resets a partially initialized Wasm engine. Keep the
     // original chat route and never restart after someone could be typing.
     url.searchParams.set('engine', 'js');

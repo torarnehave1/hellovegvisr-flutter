@@ -1,3 +1,5 @@
+import '../services/updates_stub.dart'
+    if (dart.library.js_interop) '../services/updates_web.dart';
 import '../services/web_alerts_stub.dart'
     if (dart.library.js_interop) '../services/web_alerts.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -188,6 +190,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               subtitle: Text(_appVersion.isEmpty ? 'Loading...' : _appVersion),
             ),
             if (kIsWeb) ...[
+              if (const int.fromEnvironment('HALLO_WEB_RELEASE') > 0)
+                ListTile(
+                  leading: const Icon(Icons.refresh, color: Color(0xFF4f6d7a)),
+                  title: const Text('Check for updates'),
+                  onTap: () => checkForUpdates(manual: true),
+                ),
               const ListTile(
                 leading: Icon(Icons.cloud_outlined, color: Color(0xFF4f6d7a)),
                 title: Text('Web release'),

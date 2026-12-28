@@ -21,3 +21,8 @@ subprocess.run(["flutter", "--no-version-check", "build", "web", "--no-pub",
 info = json.loads((app / "build/web/version.json").read_text())
 if stamp != info["version"] + "+" + info["build_number"]:
     sys.exit("Version mismatch")
+
+# App versions can span many web deployments. Compare the exact release
+# compiled into Dart with the release served by this hostname.
+info["web_release"] = number + 1
+(app / "build/web/version.json").write_text(json.dumps(info) + "\n")

@@ -1,3 +1,5 @@
+import 'services/updates_stub.dart'
+    if (dart.library.js_interop) 'services/updates_web.dart';
 import 'services/web_brand.dart';
 import 'services/web_alerts_stub.dart' if (dart.library.js_interop) 'services/web_alerts.dart';
 import 'package:flutter/material.dart';
@@ -65,6 +67,7 @@ void main() async {
     }
   }
   runApp(const MyApp());
+  if (kIsWeb) WidgetsBinding.instance.addPostFrameCallback((_) => checkForUpdates());
 }
 
 class MyApp extends StatefulWidget {

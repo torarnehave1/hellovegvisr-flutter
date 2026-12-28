@@ -1,17 +1,23 @@
-# Private call pilot
+# Hallo private contacts
 
-Use Node 24, npm install and npm test. Tests simulate SMS, call states and encrypted Web Push without external recipients. The build replaces the first line of v4.mjs (test placeholders) with the browser assets.
+Use Node 24, npm install and npm test. The build replaces the first line of v4.mjs (test placeholders) with browser assets. Tests simulate the SMS gateway, Web Push and RealtimeKit without sending messages or making calls. The Worker is scoped to hallo.vegr.ai/call/*.
 
-The hallo-call-pilot Worker serves hallo.vegr.ai/call/* only. Upload worker.js and webpush.js as modules and sdk.txt as text. Preserve the PilotLine SQLite Durable Object binding LINE, rate limits LIMIT and SEND and secret bindings on every update.
+## Deployment
 
-TEST holds phones, tokens and until (UTC). ACCOUNTS holds the two matching user IDs in the same order (Android, iPhone). VAPID holds subject, publicKey and privateKey for the dedicated /call/push/ registration. Keep secrets outside source control. The eligibility check controls discoverability only. Calling requires a separately verified, expiring HttpOnly session. A new verification replaces the previous browser for that slot.
+Upload worker.js and webpush.js as modules and sdk.txt as text. Preserve PilotLine (SQLite-backed Durable Object), its original namespace and object name, rate limits LIMIT and SEND, and the existing TEST, ACCOUNTS and VAPID secrets. Never put credentials in source control.
 
-## Private chat
+- TEST holds the two founding phones and their original meeting tokens. The old pilot deadline is superseded by 30-day verified browser sessions.
+- ACCOUNTS holds their two corresponding user IDs in the original order. Keep this mapping immutable to preserve history.
+- MANAGERS is a JSON array of approved founding slot numbers. Only these slots can add or deactivate users. Without this binding no user has management rights.
+- REALTIME is an optional Cloudflare Realtime API credential. Without it, new contacts can chat while only the original pair can call.
+- VAPID holds subject, publicKey and privateKey for the dedicated /call/push/ registration.
 
-The two verified accounts share one conversation. The server derives the sender from the session and stores text and call records in PilotLine storage under the ordered account pair. A client-generated nonce makes message retries idempotent. The initial history contains 30 entries with earlier pages available. Call durations run from answer to end or last confirmed activity. The pilot expiry blocks access and does not erase the stored history.
+## Access and storage
 
-## Voice and video
+Contacts → Manage users adds Norwegian mobile numbers and names to this private pilot only. Share the app link manually. The app checks eligibility for showing Contacts. Each phone must verify with the SMS gateway to obtain a secure HttpOnly session. Adding users does not send an SMS. A new verification replaces the last browser session for that account.
 
-The verified pair reuses one private RealtimeKit meeting. Each dial creates a separate Hallo call ID and each finished call creates one history entry. The participant token is sent only once the call has been answered. The pilot does not create or consume a pool of rooms. Voice calls initialize with video disabled. Consent-based recording remains available on video calls.
+New testers are linked only to their inviting administrator. Add contact links two approved testers by phone. The server checks the active session and the contact relationship for private chat and calling. Deactivating a user ends their pilot session and removes their call-alert subscription. It preserves prior messages and does not affect the separate group-chat service.
 
-This deployment supports one fixed pair only. Additional pairs require separate meeting credentials, participant authorization, signaling and session routing. Never reuse this meeting for another pair or commit tokens to source.
+PilotLine stores a small pilot roster with stable append-only slots, messages keyed by ordered account pairs, and one busy line per participant. The original pair retains its chat keys and meeting. Newly linked pairs get distinct RealtimeKit meetings on first answer. Participant tokens are minted per call with a 15-minute join window. The same pair can reuse its meeting. Voice calls start with video off. Recording requires consent and is available for video only.
+
+The administrator manages access, not other users' transcripts. Messages are stored on the server and are not end-to-end encrypted. This pilot uses one Durable Object for all pairs and is intended for small groups.

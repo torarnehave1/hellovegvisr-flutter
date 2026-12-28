@@ -45,7 +45,7 @@
    if(action==='open')return open();
    if(!id||id!==current())return false;
    const stamp=epoch;
-   const r=await post('available',{userId:id});
+   const r=await post('available',{userId:id,phone:JSON.parse(localStorage.getItem('flutter.user_phone'))});
    if(!r.ok)return false;
    const data=await r.json();
    if(stamp!==epoch||id!==current()||!data.eligible)return false;

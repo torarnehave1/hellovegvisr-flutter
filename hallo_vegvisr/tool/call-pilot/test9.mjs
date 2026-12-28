@@ -4,7 +4,7 @@ const kv=new Map();kv.put=kv.set
 const line=new PilotLine({storage:{kv}})
 const pass={limit:async()=>({success:true})},env={LINE:{idFromName:()=>1,get:()=>({fetch:(u,o)=>line.fetch(new Request(u,o))})},LIMIT:pass,SEND:pass,TEST:JSON.stringify({phones:['+4700000001','+4700000002'],tokens:['a','b'],until:'2099-01-01'})}
 env.ACCOUNTS='[\"one\",\"two\"]';line.env=env
-global.fetch=async (url,o)=>{let {phone,code,halloCallWebOtp}=JSON.parse(o.body);return Response.json({phone,success:code==='999999'||halloCallWebOtp===true,user_id:'dummy'})}
+global.fetch=async (url,o)=>{let {phone,code,halloCallWebOtp}=JSON.parse(o.body);return Response.json({phone,success:code==='999999'||halloCallWebOtp===true,user_id:({'00000001':'one','00000002':'two'})[phone.slice(-8)]||phone.slice(-8)})}
 let cookies=['','']
 async function api(i,path,params){
 const r=await w.fetch(new Request('https://hallo.vegr.ai/call/'+path,{method:'POST',headers:{Origin:'https://hallo.vegr.ai','Content-Type':'application/json',Cookie:cookies[i]},body:JSON.stringify(params)}),env)
@@ -44,7 +44,7 @@ assert.equal(pushed,1)
 assert.equal((await api(1,'line',{action:'peek',userId:'two'})).incoming,id)
 assert.equal((await api(0,'line',{action:'peek',userId:'one'})).incoming,null)
 assert.equal((await api(1,'line',{action:'unsubscribe'})).alerts,false)
-assert.equal((await action(0,'dial')).state,'calling')
+assert.equal((await action(0,'dial')).status,409)
 assert.equal((await action(0,'answer')).token,undefined)
 assert.equal((await action(1,'status')).state,'incoming')
 assert.equal((await action(1,'end')).state,'ready')
@@ -64,7 +64,7 @@ assert.equal((await history(1)).entries.at(-1).from,0)
 assert.equal((await history(1)).entries.at(-1).body,'Hello')
 await action(0,'dial');await action(0,'end')
 assert.equal((await history(1)).entries.at(-1).outcome,'cancelled')
-await action(1,'dial');kv.get('line').expires=Date.now()-1
+await action(1,'dial');kv.get('busy:1').expires=Date.now()-1
 assert.equal((await history(0)).entries.at(-1).outcome,'missed')
 for(let i=0;i<31;i++)await api(1,'line',{...msg,nonce:crypto.randomUUID()})
 assert.equal((await history(0)).entries.length,30)
@@ -85,6 +85,70 @@ for(let i=0;i<12;i++){
  await action(1,'end')
  assert.equal((await history(0)).entries.at(-1).kind,kind)
 }
+// Additional verified testers. No requests leave this mock.
+env.MANAGERS='[0]'
+const request=(i,action,params={})=>api(i,'line',{action,protocol:2,...params})
+assert.equal((await request(1,'users')).status,403)
+assert.equal((await request(1,'addUser',{phone:'00000003',name:'T'})).status,403)
+assert.equal((await request(0,'setActive',{target:0,enabled:false})).status,400)
+let calls=0
+global.fetch=async (url,o)=>{
+ calls++
+ const {phone,code}=JSON.parse(o.body)
+ return Response.json({phone,success:code==='999999',user_id:phone.slice(-8)})
+}
+for(const i of [2,3]){
+ const phone='0000000'+(i+1)
+ assert.equal((await api(i,'send',{phone})).status,403)
+ const old=calls
+ const user=await request(0,'addUser',{phone,name:'Tester '+i})
+ assert.equal(calls,old)
+ assert.equal(user.users.at(-1).verified,false)
+ assert.equal((await request(0,'addUser',{phone,name:'Duplicate'})).status,409)
+ assert.equal((await api(i,'available',{phone,userId:phone})).eligible,true)
+ assert.equal((await api(i,'verify',{phone,code:'999999'})).ok,true)
+ assert.equal((await request(i,'users')).status,403)
+ assert.equal((await request(i,'status')).contacts.length,2)
+ assert.equal((await request(i,'status',{userId:'one'})).status,401)
+ assert.equal((await request(i,'history',{target:1})).status,403)
+ assert.equal((await request(i,'history',{target:0})).entries.length,0)
+}
+assert.equal((await request(2,'dial',{target:3})).status,403)
+assert.equal((await request(2,'connect',{phone:'+4700000004'})).status,200)
+assert.equal((await request(2,'dial',{target:3})).status,503)
+assert.equal((await request(2,'message',{target:3,nonce:crypto.randomUUID(),body:'Only for 3'})).status,200)
+assert.equal((await request(3,'history',{target:2})).entries[0].body,'Only for 3')
+assert.equal((await request(0,'history',{target:2})).entries.length,0)
+env.REALTIME='test'
+let meetings=0
+global.fetch=async(url,o)=>{
+ const req=JSON.parse(o.body)
+ if(url.endsWith('/meetings'))return Response.json({success:true,data:{id:'m'+(++meetings)}})
+ return Response.json({success:true,data:{token:url.split('/').at(-2)+'-'+req.name}})
+}
+const first=await request(0,'dial',{target:1})
+const second=await request(2,'dial',{target:3})
+assert.equal((await request(3,'dial',{target:0})).status,409)
+assert.equal((await request(3,'answer',{id:first.id})).token,undefined)
+assert.equal((await request(1,'answer',{id:first.id})).token,'b')
+assert.equal((await request(3,'answer',{id:second.id})).token,'m1-Tester 3')
+assert.equal((await request(2,'status')).token,'m1-Tester 2')
+await request(2,'end',{id:second.id})
+assert.equal((await request(1,'status')).state,'live')
+await request(1,'end',{id:first.id})
+const again=await request(3,'dial',{target:2})
+assert.equal((await request(2,'answer',{id:again.id})).token,'m1-Tester 2')
+assert.equal(meetings,1)
+assert.equal((await request(0,'setActive',{target:3,enabled:false})).status,200)
+assert.equal((await request(3,'history',{target:2})).status,401)
+assert.equal((await request(2,'status')).state,'ready')
+assert.equal((await request(2,'dial',{target:3})).status,403)
+assert.equal((await request(0,'setActive',{target:3,enabled:true})).status,200)
+assert.equal((await request(3,'status')).status,401)
+const distinct=await request(0,'dial',{target:2})
+assert.equal((await request(2,'answer',{id:distinct.id})).token,'m2-Tester 2')
+await request(2,'end',{id:distinct.id})
+assert.equal(meetings,2)
 await action(0,'logout')
 assert.equal((await history(0)).status,401)
 assert.equal((await action(0,'status')).status,401)

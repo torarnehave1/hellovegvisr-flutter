@@ -38,15 +38,38 @@
 #contacts small{text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-weight:400}
 #contacts .person{gap:12px}
 #contacts .person .dial{width:44px;flex-shrink:0}#contacts .person{gap:7px}#contacts .person .who{text-align:left}#contacts .person .who small{text-align:left}
+#people{position:fixed;inset:0;margin:0;max-width:none;z-index:3;background:#10232b;overflow:auto;overscroll-behavior:contain;padding:max(16px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom))}
+#people>div{max-width:480px;margin:auto}
+#people header{height:auto;gap:12px}
+#people h2{margin:0 auto 0 0}
+#members .person{justify-content:space-between}
+#members .person div{min-width:0;overflow-wrap:anywhere}
+#members button,#settingsClose{width:auto;font-size:14px;min-height:44px;padding:10px;margin:0}
+#inviteLink{margin-top:10px}#peopleStatus{color:#adecd8}#peopleHint{font-size:14px}
+#peopleForm input{font-size:17px;margin:0 0 10px}
+#tools{display:flex;gap:8px}#line #tools button{font-size:15px;flex:1;padding:10px;min-height:44px}
+#intro:has(#line:not([hidden]))>svg{display:none}
+#contacts .who{flex:1;overflow-wrap:anywhere}
+#tabs button:disabled{opacity:.45}
+#thread .top>div{min-width:0;max-width:60%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 </style></head><body><main>
 <header><strong>Hallo Vegvisr</strong><a href="/" id="back">Back to Hallo</a></header>
 <section id="intro"><svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="#9de6d4" stroke-width="3"><rect x="3" y="12" width="32" height="32" rx="8"/><path d="M35 24 52 15V41L35 32Z"/></svg>
-<h1>Private video call</h1><p id="hint">Confirm your number before sending. Only the two invited numbers can join.</p>
+<h1>Private video call</h1><p id="hint">Confirm your number before sending. Only approved contacts can join.</p>
 <form id="login"><label id="number">Norwegian mobile number (+47)<input id="phone" type="tel" name="phone" autocomplete="tel-national" placeholder="8 digits" required></label>
 <label hidden id="otp"><span id="destination"></span><input id="code" name="otp" type="text" aria-label="Six-digit SMS code" placeholder="000000" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" required disabled><span aria-hidden="true" id="cells"><span></span><span></span><span></span><span></span><span></span><span></span></span></label>
 <button id="submit">Send SMS code</button><button type="button" class="secondary" hidden id="edit">Change number or resend</button></form>
-<div id="line" hidden><nav id="tabs" hidden><button>Contacts</button><button>Chat</button><button>Calls</button></nav><div hidden id="contacts"></div><p id="detail"></p><button id="join">Call</button><button hidden id="cancel">Decline</button><button hidden class="secondary" id="alerts">Enable call alerts</button><button class="secondary" id="logout">Forget this browser</button></div>
+<div id="line" hidden><nav id="tabs" hidden><button>Contacts</button><button>Chat</button><button>Calls</button></nav><div hidden id="contacts"></div><div id="tools"><button hidden id="addContact" class="secondary">Add contact</button><button hidden id="manageUsers" class="secondary">Manage users</button></div><p id="detail"></p><button id="join">Call</button><button hidden id="cancel">Decline</button><button hidden class="secondary" id="alerts">Enable call alerts</button><button class="secondary" id="logout">Forget this browser</button></div>
 </section>
+<section hidden id="people"><div>
+<header><h2 id="peopleTitle">Manage users</h2><button class="secondary" id="settingsClose">Done</button></header>
+<p id="peopleHint"></p>
+<form id="peopleForm">
+<input id="personName" aria-label="Name" placeholder="Name" maxlength="48" autocomplete="off">
+<input id="personPhone" aria-label="Norwegian mobile number" placeholder="+47 Mobile number" type="tel" required autocomplete="off">
+<button id="addPerson">Add user</button></form>
+<button class="secondary" id="inviteLink">Copy Hallo link</button>
+<p id="peopleStatus" role="status"></p><div id="members"></div></div></section>
 <section id="thread" hidden aria-label="Private conversation">
  <div class="top">
   <button id="returnList" aria-label="Back to contacts">‹</button>
@@ -62,4 +85,4 @@
 </section>
 <div id="call" hidden><div id="stage"><span id="empty">Waiting for the other phone</span><video id="them" playsinline autoplay muted></video><audio id="sound" autoplay></audio><video id="me" playsinline autoplay muted></video></div>
 <p id="state" aria-live="polite"></p><button hidden id="play">Tap to hear audio</button><button id="fit">Fit</button><div id="consent" hidden>Allow the other phone to record both voices and videos and save a copy? Either person can stop recording.<button id="allow">Allow recording</button><button class="secondary" id="deny">Decline</button></div><div id="toolbar"><span hidden id="badge">● Recording</span><nav><button id="mic">Mute</button><button id="cam">Camera off</button><button id="rec">Record</button><button id="end">End</button></nav></div></div>
-<p role="status" id="status"></p><a hidden id="save">Save recording</a></main><script src="/call/sdk.js"></script><script src="/call/client.js?v=12"></script></body></html>
+<p role="status" id="status"></p><a hidden id="save">Save recording</a></main><script src="/call/sdk.js"></script><script src="/call/client.js?v=13"></script></body></html>

@@ -81,12 +81,12 @@ class _MyAppState extends State<MyApp> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!isNibi || _logoStarted) return;
+    if (!hasWebBrand || _logoStarted) return;
     _logoStarted = true;
     // Keep the launch screen until WebKit can paint the logo in frame one.
     final binding = WidgetsBinding.instance;
     binding.deferFirstFrame();
-    precacheImage(const AssetImage('assets/nibi.png'), context)
+    precacheImage(AssetImage(webBrandLogo), context)
         .timeout(const Duration(seconds: 3), onTimeout: () {})
         .whenComplete(binding.allowFirstFrame);
   }
@@ -345,7 +345,7 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     // Use dynamic title from branding
-    final title = isNibi ? nibiTitle : BrandingService.currentBranding.siteTitle ?? 'Hallo Vegvisr';
+    final title = hasWebBrand ? webBrandTitle : BrandingService.currentBranding.siteTitle ?? 'Hallo Vegvisr';
 
     return MaterialApp.router(
       key: _appStateKey,

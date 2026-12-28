@@ -14,10 +14,10 @@ class VegvisrLogo extends StatelessWidget {
     // This PNG is the original image extracted from that file.
     if (kIsWeb) {
       return Image.asset(
-        isNibi ? 'assets/nibi.png' : 'assets/vegvisr-mark.png',
+        hasWebBrand ? webBrandLogo : 'assets/vegvisr-mark.png',
         width: size,
         height: size,
-        semanticLabel: isNibi ? 'NIBI logo' : 'Vegvisr logo',
+        semanticLabel: hasWebBrand ? '$webBrandTitle logo' : 'Vegvisr logo',
       );
     }
     return SvgPicture.asset(

@@ -174,7 +174,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Build the logo widget - uses mobileAppLogo if available, then logoUrl, otherwise the Vegvisr mark
   Widget _buildLogo() {
-    if (isNibi) {
+    if (hasWebBrand) {
       return TweenAnimationBuilder<double>(
         duration: const Duration(milliseconds: 350),
         tween: Tween(begin: 0.0, end: 1.0),
@@ -214,8 +214,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     // Use branding colors and title
-    final appBarColor = _branding.primaryColor;
-    final appTitle = isNibi ? nibiTitle : _branding.siteTitle ?? 'Hallo Vegvisr';
+    final appBarColor = isSoDesign ? soAccent : _branding.primaryColor;
+    final appTitle = hasWebBrand ? webBrandTitle : _branding.siteTitle ?? 'Hallo Vegvisr';
 
     return Scaffold(
       key: _scaffoldKey,
@@ -238,7 +238,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isNibi || _branding.hasCustomBranding
+                color: hasWebBrand || _branding.hasCustomBranding
                     ? Colors.white
                     : const Color(0xFF0F172A),
                 borderRadius: BorderRadius.circular(16),
@@ -255,7 +255,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              isNibi ? appTitle : appTitle.toUpperCase(),
+              hasWebBrand ? appTitle : appTitle.toUpperCase(),
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             // Show slogan if available
@@ -308,8 +308,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildDrawer() {
     // Use branding colors for drawer
-    final primaryColor = _branding.primaryColor;
-    final secondaryColor = _branding.secondaryColor;
+    final primaryColor = isSoDesign ? soAccent : _branding.primaryColor;
+    final secondaryColor = isSoDesign ? const Color(0xFF79284E) : _branding.secondaryColor;
 
     return Drawer(
       child: Column(

@@ -1,3 +1,4 @@
+import 'web_brand.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -276,6 +277,27 @@ class BrandingService {
 
   /// Generate a ThemeData from branding configuration
   static ThemeData generateTheme(BrandingConfig branding) {
+    if (isSoDesign) {
+      return ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFFCE5A99),
+          primary: soAccent,
+          surface: Colors.white,
+          onSurface: const Color(0xFF272D34),
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF8F1F4),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: soAccent,
+          foregroundColor: Colors.white,
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            foregroundColor: Colors.white,
+            backgroundColor: soAccent,
+          ),
+        ),
+      );
+    }
     return ThemeData(
       colorScheme: ColorScheme.fromSeed(
         seedColor: branding.accentColor,

@@ -149,7 +149,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Login'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        backgroundColor: isSoDesign ? soAccent : Theme.of(context).colorScheme.inversePrimary,
       ),
       body: Center(
         child: SingleChildScrollView(
@@ -161,14 +161,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: isNibi ? Colors.white : const Color(0xFF0F172A),
+                    color: hasWebBrand ? Colors.white : const Color(0xFF0F172A),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: const VegvisrLogo(size: 120),
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  isNibi ? nibiTitle : 'Hallo Vegvisr',
+                  hasWebBrand ? webBrandTitle : 'Hallo Vegvisr',
                   style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 4),

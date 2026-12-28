@@ -1,3 +1,4 @@
+import '../services/web_brand.dart';
 import 'package:flutter/material.dart';
 import '../widgets/vegvisr_logo.dart';
 import 'package:go_router/go_router.dart';
@@ -160,15 +161,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A),
+                    color: isNibi ? Colors.white : const Color(0xFF0F172A),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: const VegvisrLogo(size: 120),
                 ),
                 const SizedBox(height: 24),
-                const Text(
-                  'Hallo Vegvisr',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                Text(
+                  isNibi ? nibiTitle : 'Hallo Vegvisr',
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 4),
                 Text(

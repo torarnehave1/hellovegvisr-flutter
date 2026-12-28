@@ -35,6 +35,17 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <script>
+    if (location.hostname === 'hallo.nibi.no') {
+      const splash = document.createElement('div');
+      splash.style.cssText = 'position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:24px;background:white;color:#183c62;font:600 24px system-ui;z-index:100;pointer-events:none';
+      splash.innerHTML = '<img src="/assets/assets/nibi.png" width="120" height="120" alt=""><span>Hallo NIBI</span>';
+      document.body.append(splash);
+      const dismiss = () => splash.remove();
+      window.addEventListener('flutter-first-frame', dismiss, {once:true});
+      setTimeout(dismiss, 12000);
+    }
+  </script>
   <script src="chat-alerts.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

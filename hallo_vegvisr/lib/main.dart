@@ -1,3 +1,4 @@
+import 'services/web_brand.dart';
 import 'services/web_alerts_stub.dart' if (dart.library.js_interop) 'services/web_alerts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -330,7 +331,7 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     // Use dynamic title from branding
-    final title = BrandingService.currentBranding.siteTitle ?? 'Hallo Vegvisr';
+    final title = isNibi ? nibiTitle : BrandingService.currentBranding.siteTitle ?? 'Hallo Vegvisr';
 
     return MaterialApp.router(
       key: _appStateKey,

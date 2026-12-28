@@ -1,3 +1,4 @@
+import '../services/web_brand.dart';
 import '../services/web_alerts_stub.dart'
     if (dart.library.js_interop) '../services/web_alerts.dart';
 import 'package:flutter/material.dart';
@@ -173,6 +174,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Build the logo widget - uses mobileAppLogo if available, then logoUrl, otherwise the Vegvisr mark
   Widget _buildLogo() {
+    if (isNibi) return const VegvisrLogo(size: 140);
     final logoUrl = _branding.effectiveMobileLogoUrl;
     if (_branding.hasCustomBranding && logoUrl != null) {
       return Column(
@@ -205,7 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     // Use branding colors and title
     final appBarColor = _branding.primaryColor;
-    final appTitle = _branding.siteTitle ?? 'Hallo Vegvisr';
+    final appTitle = isNibi ? nibiTitle : _branding.siteTitle ?? 'Hallo Vegvisr';
 
     return Scaffold(
       key: _scaffoldKey,
@@ -228,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: _branding.hasCustomBranding
+                color: isNibi || _branding.hasCustomBranding
                     ? Colors.white
                     : const Color(0xFF0F172A),
                 borderRadius: BorderRadius.circular(16),
@@ -245,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              appTitle.toUpperCase(),
+              isNibi ? appTitle : appTitle.toUpperCase(),
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             // Show slogan if available

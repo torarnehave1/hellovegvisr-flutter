@@ -1,3 +1,4 @@
+import '../services/web_brand.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -13,10 +14,10 @@ class VegvisrLogo extends StatelessWidget {
     // This PNG is the original image extracted from that file.
     if (kIsWeb) {
       return Image.asset(
-        'assets/vegvisr-mark.png',
+        isNibi ? 'assets/nibi.png' : 'assets/vegvisr-mark.png',
         width: size,
         height: size,
-        semanticLabel: 'Vegvisr logo',
+        semanticLabel: isNibi ? 'NIBI logo' : 'Vegvisr logo',
       );
     }
     return SvgPicture.asset(

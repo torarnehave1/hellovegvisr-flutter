@@ -1,3 +1,7 @@
+import '../services/web_alerts_stub.dart'
+    if (dart.library.js_interop) '../services/web_alerts.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import '../widgets/chat_alert_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -52,6 +56,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     if (confirm != true) return;
 
+    await chatAlerts('disable');
     await _authService.logout();
     if (mounted) {
       context.go('/login');
@@ -85,7 +90,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
             // Notifications section
             _buildSectionHeader('Notifications'),
-            SwitchListTile(
+            if (kIsWeb) const ChatAlertSettings() else SwitchListTile(
               secondary: const Icon(
                 Icons.notifications_outlined,
                 color: Color(0xFF4f6d7a),

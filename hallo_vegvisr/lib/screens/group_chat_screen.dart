@@ -2991,199 +2991,223 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   }
 
   Widget _buildInputBar() {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    // Scaffold already resizes the chat above the keyboard.
+    final available =
+        MediaQuery.sizeOf(context).height -
+        MediaQuery.viewInsetsOf(context).bottom;
     return SafeArea(
       top: false,
-      child: AnimatedPadding(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        padding: EdgeInsets.only(bottom: bottomInset),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 6,
-                offset: const Offset(0, -2),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              IconButton(
-                icon: Icon(
-                  _showEmojiPicker ? Icons.keyboard : Icons.emoji_emotions_outlined,
-                  color: _showEmojiPicker ? const Color(0xFF4f6d7a) : Colors.grey,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Color(0xffe0e7ea))),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_pendingVoicePath == null)
+              TextField(
+                controller: _messageController,
+                minLines: 1,
+                maxLines: available < 370 ? 2 : 5,
+                keyboardType: TextInputType.multiline,
+                textInputAction: TextInputAction.newline,
+                style: const TextStyle(
+                  fontSize: 17,
+                  height: 1.32,
+                  color: Color(0xff20343d),
                 ),
-                onPressed: () {
-                  setState(() {
-                    _showEmojiPicker = !_showEmojiPicker;
-                    _showPollCreator = false;
-                  });
-                },
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-              const SizedBox(width: 4),
-              // Poll creator button
-              IconButton(
-                icon: Icon(
-                  Icons.poll_outlined,
-                  color: _showPollCreator ? const Color(0xFF4f6d7a) : Colors.grey,
-                ),
-                onPressed: () {
-                  setState(() {
-                    _showPollCreator = !_showPollCreator;
-                    _showEmojiPicker = false;
-                  });
-                },
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: _pendingVoicePath == null
-                    ? TextField(
-                        controller: _messageController,
-                        decoration: const InputDecoration(
-                          hintText: 'Message',
-                          border: InputBorder.none,
-                        ),
-                        onSubmitted: (_) => _sendMessage(),
-                      )
-                    : Row(
-                        children: [
-                          IconButton(
-                            icon: Icon(
-                              _isDraftPlaying
-                                  ? Icons.pause_circle
-                                  : Icons.play_circle,
-                              color: Colors.grey,
-                            ),
-                            onPressed: _toggleDraftPlayback,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.mic,
-                            color: Colors.redAccent,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              _pendingVoiceDurationMs == null
-                                  ? 'Voice message ready'
-                                  : 'Voice message · ${_formatDuration(Duration(milliseconds: _pendingVoiceDurationMs!))}',
-                              style: const TextStyle(color: Colors.black87),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          IconButton(
-                            icon: Icon(
-                              Icons.text_snippet_outlined,
-                              color: _sendVoiceWithTranscript
-                                  ? const Color(0xFF4f6d7a)
-                                  : Colors.grey,
-                            ),
-                            tooltip: _sendVoiceWithTranscript
-                                ? 'Will transcribe before sending'
-                                : 'Send as voice only (no transcript)'
-                                      '\nTap to include transcript',
-                            onPressed: _sendingVoice
-                                ? null
-                                : () {
-                                    setState(() {
-                                      _sendVoiceWithTranscript =
-                                          !_sendVoiceWithTranscript;
-                                    });
-                                  },
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              color: Colors.grey,
-                            ),
-                            onPressed: _discardPendingVoice,
-                          ),
-                        ],
-                      ),
-              ),
-              if (_sendingVoice)
-                const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
-                IconButton(
-                  icon: Icon(
-                    _recording ? Icons.stop_circle : Icons.mic,
-                    color: _recording ? Colors.redAccent : Colors.grey,
+                decoration: const InputDecoration(
+                  hintText: 'Message',
+                  filled: true,
+                  fillColor: Color(0xfff2f5f7),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
                   ),
-                  onPressed: _toggleVoiceRecording,
+                  border: OutlineInputBorder(
+                    borderSide: BorderSide.none,
+                    borderRadius: BorderRadius.all(Radius.circular(20)),
+                  ),
                 ),
-              if (_sendingMedia)
-                const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
-                IconButton(
-                  icon: const Icon(Icons.attach_file, color: Colors.grey),
-                  onPressed: _pendingVoicePath != null
-                      ? null
-                      : () {
-                          showModalBottomSheet(
-                            context: context,
-                            builder: (context) {
-                              return SafeArea(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    ListTile(
-                                      leading: const Icon(Icons.photo),
-                                      title: const Text('Photo'),
-                                      onTap: () {
-                                        Navigator.of(context).pop();
-                                        _pickAndSendMedia(isVideo: false);
-                                      },
-                                    ),
-                                    ListTile(
-                                      leading: const Icon(Icons.videocam),
-                                      title: const Text('Video'),
-                                      onTap: () {
-                                        Navigator.of(context).pop();
-                                        _pickAndSendMedia(isVideo: true);
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          );
-                        },
-                ),
-              IconButton(
-                icon: const Icon(Icons.send, color: Color(0xFF4f6d7a)),
-                onPressed: () {
-                  if (_pendingVoicePath != null) {
-                    _sendVoiceMessageFromPath(
-                      _pendingVoicePath!,
-                      durationMs: _pendingVoiceDurationMs,
-                      transcribeBeforeSend: _sendVoiceWithTranscript,
-                    );
-                  } else {
-                    _sendMessage();
-                  }
-                },
+              )
+            else
+              Row(
+                children: [
+                  IconButton(
+                    icon: Icon(
+                      _isDraftPlaying ? Icons.pause_circle : Icons.play_circle,
+                      color: Colors.grey,
+                    ),
+                    onPressed: _toggleDraftPlayback,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.mic, color: Colors.redAccent, size: 18),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _pendingVoiceDurationMs == null
+                          ? 'Voice message ready'
+                          : 'Voice message · ${_formatDuration(Duration(milliseconds: _pendingVoiceDurationMs!))}',
+                      style: const TextStyle(color: Colors.black87),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(
+                      Icons.text_snippet_outlined,
+                      color: _sendVoiceWithTranscript
+                          ? const Color(0xFF4f6d7a)
+                          : Colors.grey,
+                    ),
+                    tooltip: _sendVoiceWithTranscript
+                        ? 'Will transcribe before sending'
+                        : 'Send as voice only (no transcript)'
+                              '\nTap to include transcript',
+                    onPressed: _sendingVoice
+                        ? null
+                        : () {
+                            setState(() {
+                              _sendVoiceWithTranscript =
+                                  !_sendVoiceWithTranscript;
+                            });
+                          },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.grey),
+                    onPressed: _discardPendingVoice,
+                  ),
+                ],
               ),
-            ],
-          ),
+
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Emoji',
+                  icon: Icon(
+                    _showEmojiPicker
+                        ? Icons.keyboard
+                        : Icons.emoji_emotions_outlined,
+                    color: _showEmojiPicker
+                        ? const Color(0xFF4f6d7a)
+                        : Colors.grey,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _showEmojiPicker = !_showEmojiPicker;
+                      _showPollCreator = false;
+                    });
+                  },
+                  padding: EdgeInsets.zero,
+                ),
+                const SizedBox(width: 4),
+                // Poll creator button
+                IconButton(
+                  tooltip: 'Poll',
+                  icon: Icon(
+                    Icons.poll_outlined,
+                    color: _showPollCreator
+                        ? const Color(0xFF4f6d7a)
+                        : Colors.grey,
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _showPollCreator = !_showPollCreator;
+                      _showEmojiPicker = false;
+                    });
+                  },
+                  padding: EdgeInsets.zero,
+                ),
+                const SizedBox(width: 4),
+                if (_sendingVoice)
+                  const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  IconButton(
+                    icon: Icon(
+                      _recording ? Icons.stop_circle : Icons.mic,
+                      color: _recording ? Colors.redAccent : Colors.grey,
+                    ),
+                    tooltip: _recording
+                        ? 'Stop recording'
+                        : 'Record voice message',
+                    onPressed: _toggleVoiceRecording,
+                  ),
+                if (_sendingMedia)
+                  const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  IconButton(
+                    tooltip: 'Attach media',
+                    icon: const Icon(Icons.attach_file, color: Colors.grey),
+                    onPressed: _pendingVoicePath != null
+                        ? null
+                        : () {
+                            showModalBottomSheet(
+                              context: context,
+                              builder: (context) {
+                                return SafeArea(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ListTile(
+                                        leading: const Icon(Icons.photo),
+                                        title: const Text('Photo'),
+                                        onTap: () {
+                                          Navigator.of(context).pop();
+                                          _pickAndSendMedia(isVideo: false);
+                                        },
+                                      ),
+                                      ListTile(
+                                        leading: const Icon(Icons.videocam),
+                                        title: const Text('Video'),
+                                        onTap: () {
+                                          Navigator.of(context).pop();
+                                          _pickAndSendMedia(isVideo: true);
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                  ),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Send',
+                  style: IconButton.styleFrom(
+                    backgroundColor: const Color(0xFF4f6d7a),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.square(44),
+                  ),
+                  icon: const Icon(Icons.send_rounded, size: 22),
+                  onPressed: () {
+                    if (_pendingVoicePath != null) {
+                      _sendVoiceMessageFromPath(
+                        _pendingVoicePath!,
+                        durationMs: _pendingVoiceDurationMs,
+                        transcribeBeforeSend: _sendVoiceWithTranscript,
+                      );
+                    } else {
+                      _sendMessage();
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

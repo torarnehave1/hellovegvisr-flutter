@@ -1,3 +1,5 @@
+import '../services/web_alerts_stub.dart'
+    if (dart.library.js_interop) '../services/web_alerts.dart';
 import 'package:flutter/material.dart';
 import '../widgets/vegvisr_logo.dart';
 import 'package:go_router/go_router.dart';
@@ -75,6 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _logout() async {
+    await chatAlerts('disable');
     await _authService.logout();
     if (mounted) {
       ScaffoldMessenger.of(

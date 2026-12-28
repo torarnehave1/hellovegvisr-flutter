@@ -1,3 +1,4 @@
+import 'services/web_alerts_stub.dart' if (dart.library.js_interop) 'services/web_alerts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
@@ -46,7 +47,7 @@ void updateAppTheme(BrandingConfig branding) {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // The web target uses the SMS worker and has no Firebase web project.
+  // Web messaging loads on demand after opt-in.
   if (!kIsWeb) {
     try {
       await Firebase.initializeApp(
@@ -114,6 +115,10 @@ class _MyAppState extends State<MyApp> {
   }
 
   Future<void> _initPushNotifications() async {
+    if (kIsWeb) {
+      await chatAlerts('restore');
+      return;
+    }
     if (!firebaseInitialized || _pushService == null) {
       return; // Skip if Firebase is not configured
     }

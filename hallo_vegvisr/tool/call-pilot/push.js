@@ -1,5 +1,5 @@
 self.addEventListener('push',e=>{
- e.waitUntil(self.registration.showNotification('Incoming video call',{
+ e.waitUntil(self.registration.showNotification(e.data?.text()==='voice'?'Incoming voice call':'Incoming video call',{
    body:'Tap to open Hallo and answer.',icon:'/icons/Icon-192.png',
    tag:'hallo-video-call',renotify:true
  }));

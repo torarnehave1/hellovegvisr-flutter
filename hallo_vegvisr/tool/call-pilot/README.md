@@ -10,8 +10,8 @@ TEST holds phones, tokens and until (UTC). ACCOUNTS holds the two matching user 
 
 The two verified accounts share one conversation. The server derives the sender from the session and stores text and call records in PilotLine storage under the ordered account pair. A client-generated nonce makes message retries idempotent. The initial history contains 30 entries with earlier pages available. Call durations run from answer to end or last confirmed activity. The pilot expiry blocks access and does not erase the stored history.
 
-## Video rooms
+## Voice and video
 
-The optional ROOMS secret is an array of objects with a unique meeting id and two tokens ordered like ACCOUNTS. The server reserves one room upon answer and remembers consumed IDs. Keep previously allocated rooms in the secret until outstanding calls finish. Exhaustion returns 409 while chat remains available. Without ROOMS the original two-device pilot room remains in use. Never include real participant tokens in source or test data.
+The verified pair reuses one private RealtimeKit meeting. Each dial creates a separate Hallo call ID and each finished call creates one history entry. The participant token is sent only once the call has been answered. The pilot does not create or consume a pool of rooms. Voice calls initialize with video disabled. Consent-based recording remains available on video calls.
 
-Do not expand the pair without implementing account-specific sessions, per-conversation authorization and recipient-specific signaling.
+This deployment supports one fixed pair only. Additional pairs require separate meeting credentials, participant authorization, signaling and session routing. Never reuse this meeting for another pair or commit tokens to source.

@@ -22,7 +22,7 @@ export default {async fetch(req,env){
  if(req.method!=='POST'||!['/call/available','/call/send','/call/verify','/call/line'].includes(path))return reply({},404);
  if(req.headers.get('Origin')!==u.origin||req.headers.get('Content-Type')!=='application/json')return reply({},403);
  try{
- const {phone,code,action,id,userId,subscription,body,nonce,before}=await req.json(), send=path==='/call/send';
+ const {phone,code,action,id,userId,subscription,body,nonce,before,kind,protocol}=await req.json(), send=path==='/call/send';
  const reject=()=>reply({error:'Check the invited number and code.'},403);
  const limited=()=>reply({error:'Please wait a minute before retrying.'},429);
  const cfg=JSON.parse(env.TEST),until=Date.parse(cfg.until);
@@ -38,13 +38,11 @@ export default {async fetch(req,env){
  if(!key||!['history','message','peek','subscribe','unsubscribe','status','dial','answer','end','logout','requestRec','acceptRec','stopRec'].includes(action))return reply({},401);
  if((action==='peek'||userId!==undefined)&&account<0)return reply({},403);
  if(action==='subscribe'&&!valid(subscription))return reply({},400);
- const r=await rpc({action,key,id,account,subscription,body,nonce,before});if(!r.ok)return reply({},r.status);
+ const r=await rpc({action,key,id,account,subscription,body,nonce,before,kind,protocol});if(!r.ok)return reply({},r.status);
  if(action==='logout')return cookie({},'');
  const data=await r.json();
  if(['peek','history','message'].includes(action))return reply(data);
- const {room,...view}=data;
- const pairTokens=env.ROOMS?JSON.parse(env.ROOMS).find(item=>item.id===room)?.tokens:cfg.tokens;
- return reply({...view,contacts:cfg.phones.map((n,i)=>({self:i===data.slot,label:i?"iPhone":"Android",suffix:n.slice(-4)})),publicKey:env.VAPID?JSON.parse(env.VAPID).publicKey:undefined,peer:data.slot?'Android':'iPhone',token:data.state==='live'&&action!=='end'?pairTokens?.[data.slot]:undefined});
+ return reply({...data,contacts:cfg.phones.map((n,i)=>({self:i===data.slot,label:i?"iPhone":"Android",suffix:n.slice(-4)})),publicKey:env.VAPID?JSON.parse(env.VAPID).publicKey:undefined,peer:data.slot?'Android':'iPhone',token:data.state==='live'&&action!=='end'?cfg.tokens[data.slot]:undefined});
  }
  if(!(await env.LIMIT.limit({key:'ip:'+req.headers.get('CF-Connecting-IP')})).success)return limited();
  if(typeof phone!=='string'||!/^\d{8}$/.test(phone))return reject();
@@ -65,13 +63,13 @@ export default {async fetch(req,env){
 }}
 export class PilotLine {
  constructor(state,env){this.db=state.storage.kv;this.ctx=state;this.env=env}
- async notify(slot,sub){
- const payload=await buildPushPayload({data:'incoming',options:{ttl:40}},sub,JSON.parse(this.env.VAPID));
+ async notify(slot,sub,kind){
+ const payload=await buildPushPayload({data:kind==='voice'?'voice':'incoming',options:{ttl:40}},sub,JSON.parse(this.env.VAPID));
  const res=await fetch(sub.endpoint,{...payload,redirect:'manual',headers:{...Object.fromEntries(new Headers(payload.headers)),Urgency:'high'}});
  if([404,410].includes(res.status)&&this.db.get('push'+slot)?.endpoint===sub.endpoint)this.db.delete('push'+slot);
  }
  async fetch(req){
- const {action,key,index,id,until,subscription,account,body,nonce,before}=await req.json(),now=Date.now();
+ const {action,key,index,id,until,subscription,account,body,nonce,before,kind,protocol}=await req.json(),now=Date.now();
  const db=this.db;
  if(action==='login'){
  const sid=crypto.randomUUID();
@@ -95,7 +93,7 @@ export class PilotLine {
  function finishCall(outcome,at=now){
    if(!c)return;
    const start=c.started||c.answered||at;
-   append({kind:'video',from:c.from,at:start,outcome:c.live?'completed':outcome,
+   append({kind:c.kind||'video',from:c.from,at:start,outcome:c.live?'completed':outcome,
      seconds:c.answered?Math.max(0,Math.floor((at-c.answered)/1000)):0});
    db.delete('line');c=null;
  }
@@ -116,27 +114,21 @@ export class PilotLine {
    for(let i=low;i<=high;i++)entries.push(db.get(pair+i));
    return Response.json({head,entries,older:low>1});
  }
+ if(c?.kind==='voice'&&protocol!==2&&['status','answer','dial'].includes(action))return new Response(null,{status:409});
  if(action==='peek')return Response.json({incoming:c&&!c.live&&c.from!==slot?c.id:null});
  if(action==='subscribe')db.put('push'+slot,subscription);
  if(action==='unsubscribe')db.delete('push'+slot);
  if(action==='logout'){db.delete('push'+slot);db.delete('s'+slot);finishCall(c?.from===slot?'cancelled':'declined');return Response.json({})}
- // Optional one-use room inventory. Consume only on answer, never on ring.
- const freeRoom=()=>JSON.parse(this.env.ROOMS).find(item=>!db.get('used:'+item.id));
- if(action==='dial'&&!c&&this.env.ROOMS&&!freeRoom())return new Response(null,{status:409});
- if(action==='dial'&&!c){c={id:crypto.randomUUID(),from:slot,started:now,expires:now+60000,live:false};
+ if(action==='dial'&&c&&c.from!==slot)return new Response(null,{status:409});
+ if(action==='dial'&&!c){c={id:crypto.randomUUID(),from:slot,kind:kind==='voice'?'voice':'video',started:now,expires:now+60000,live:false};
  const sub=db.get('push'+(1-slot));
- if(sub)this.ctx.waitUntil(this.notify(1-slot,sub).catch(()=>console.warn('Call push failed')));
+ if(sub)this.ctx.waitUntil(this.notify(1-slot,sub,c.kind).catch(()=>console.warn('Call push failed')));
  }
  if(c&&id===c.id){
  if(action==='answer'&&c.from!==slot&&!c.live){
- if(this.env.ROOMS){
-   const room=freeRoom();
-   if(!room){finishCall('unavailable');return new Response(null,{status:409})}
-   db.put('used:'+room.id,true);c.room=room.id;
- }
  c.live=true;c.answered=now;c.ping=[now,now]}
  if(c.live){
- if(action==='requestRec'&&!c.rec)c.rec={owner:slot,ok:false};
+ if(action==='requestRec'&&c.kind!=='voice'&&!c.rec)c.rec={owner:slot,ok:false};
  if(action==='acceptRec'&&c.rec&&c.rec.owner!==slot)c.rec.ok=true;
  if(action==='stopRec')delete c.rec;
  }
@@ -144,6 +136,6 @@ export class PilotLine {
  }
  if(c?.live){c.ping[slot]=now;c.expires=Math.min(...c.ping)+90000}
  if(c&&(action==='dial'||c.live))db.put('line',c);
- return Response.json({slot,room:c?.room,head:latest(),alerts:!!db.get("push"+slot),rec:c?.rec,id:c?.id,state:!c?'ready':c.live?'live':c.from===slot?'calling':'incoming'})
+ return Response.json({slot,kind:c?.kind||"video",head:latest(),alerts:!!db.get("push"+slot),rec:c?.rec,id:c?.id,state:!c?'ready':c.live?'live':c.from===slot?'calling':'incoming'})
  }
 }

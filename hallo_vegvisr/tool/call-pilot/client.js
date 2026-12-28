@@ -35,9 +35,16 @@ let view='Contacts',me,peer,head=-1,loading=false,older=false,attempt;
 const rows=new Map();
 const camera='<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="1" y="5" width="15" height="14" rx="3"/><path d="M18 9L23 6V18L18 15Z"/></svg>';
 const timeline=$('timeline'),draft=$('draft');
-const dial=()=>{if(phase==='ready'&&!busy)$('join').click()};
+let kind='video';
+const handset='<svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24 11.4 11.4 0 0 0 3.58.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.58a1 1 0 0 1-.25 1.01z"/></svg>';
+function dial(mode){
+ if(phase!=='ready'||busy)return;
+ kind=mode;accepted=true;update('dial');
+}
+$('voiceChat').innerHTML=handset;
+$('voiceChat').onclick=()=>dial('voice');
 $('videoChat').innerHTML=camera;
-$('videoChat').onclick=dial;
+$('videoChat').onclick=()=>dial('video');
 function display(){
  const ready=phase==='ready'&&verified;
  $('thread').hidden=!ready||!['Chat','Calls'].includes(view);
@@ -60,9 +67,9 @@ function element(tag,cls,text){
 }
 function describe(item){
  if(item.kind==='text')return item.body;
- if(item.outcome==='completed')return item.from===me?'Outgoing video call':'Incoming video call';
- if(item.outcome==='missed'&&item.from===me)return 'No answer';
- return item.outcome[0].toUpperCase()+item.outcome.slice(1)+' video call';
+ if(item.outcome==='completed')return (item.from===me?'Outgoing ':'Incoming ')+item.kind+' call';
+ if(item.outcome==='missed'&&item.from===me)return 'Unanswered '+item.kind+' call';
+ return item.outcome[0].toUpperCase()+item.outcome.slice(1)+' '+item.kind+' call';
 }
 function renderThread(force=false,prepend=false){
  const entries=[...rows.values()].sort((a,b)=>a.seq-b.seq);
@@ -79,17 +86,17 @@ function renderThread(force=false,prepend=false){
  }
  let day='',count=0;
  for(const item of entries){
-   if(view==='Calls'&&item.kind!=='video')continue;
+   if(view==='Calls'&&item.kind==='text')continue;
    const when=new Date(item.at),date=when.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
    if(day!==date){day=date;timeline.append(element('div','day',day))}
    const time=when.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
    const mine=item.from===me?' mine':'';
-   if(item.kind==='video'){
+   if(item.kind!=='text'){
      const card=element('button','bubble event '+item.outcome+mine,'');
      const label=element('div','',describe(item));
      const duration=item.outcome==='completed'?' · '+Math.floor(item.seconds/60)+':'+String(item.seconds%60).padStart(2,'0'):'';
      label.append(element('small','',time+duration+' · Call again'));
-     card.innerHTML=camera;card.prepend(label);card.onclick=dial;timeline.append(card);
+     card.innerHTML=item.kind==='voice'?handset:camera;card.prepend(label);card.onclick=()=>dial(item.kind);timeline.append(card);
    }else{
      const msg=element('div','bubble'+mine,item.body);
      msg.append(element('time','',time));timeline.append(msg);
@@ -154,6 +161,11 @@ function contacts(data){
  list.hidden=phase!=='ready'||!data.contacts;
  $('alerts').hidden=phase!=='ready'||!data.publicKey;
  publicKey=data.publicKey;
+ if(data.alerts&&!alerts&&navigator.serviceWorker){
+   navigator.serviceWorker.getRegistration('/call/push/').then(reg=>{
+     if(reg?.scope===location.origin+'/call/push/')return reg.update();
+   }).catch(()=>{});
+ }
  alerts=data.alerts;
  $('alerts').textContent=alerts?'Turn off call alerts':'Enable call alerts';
  if(list.hidden||list.childElementCount)return;
@@ -173,7 +185,11 @@ function contacts(data){
    const button=document.createElement('button');button.className='dial';
    button.setAttribute('aria-label','Video call '+person.label);
    button.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="1" y="5" width="15" height="14" rx="3"/><path d="M18 9L23 6V18L18 15Z"/></svg>';
-   button.onclick=()=>{if(phase==='ready'&&!busy)$('join').click()};
+   const voice=document.createElement('button');
+   voice.className='dial';voice.innerHTML=handset;
+   voice.setAttribute('aria-label','Voice call '+person.label);
+   voice.onclick=()=>dial('voice');row.append(voice);
+   button.onclick=()=>dial('video');
    row.append(button);
   }
   list.append(row);
@@ -214,26 +230,29 @@ async function update(action='status'){
  if(busy){const expected=callId;if(action!=='status')setTimeout(()=>{if(callId===expected)update(action)},180);return}
  busy=true;
  try{
- const res=await fetch('/call/line',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id:callId,userId:appUser()}),keepalive:action==='end'});
+ const res=await fetch('/call/line',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id:callId,userId:appUser(),kind,protocol:2}),keepalive:action==='end'});
  if(res.status===401||action==='logout'){
  if(verified){stop();meeting?.leave().catch(()=>{});location.reload()}return
  }
- if(res.status===409){accepted=false;statusMsg('No private rooms left in this pilot. Chat is still available.');$('chatError').textContent='No private rooms left. Chat is still available.';return}
+ if(res.status===409){accepted=false;setTimeout(()=>update(),200);return}
  if(!res.ok){if(res.status===410){stop();$('thread').hidden=true;$('line').hidden=true;meeting?.leave().catch(()=>{});verified=false;statusMsg('This pilot has expired.');return}statusMsg('Could not reach the call service.');return}
  const data=await res.json();
  verified=true;
- const prior=phase;phase=data.state;callId=data.id;
+ const prior=phase;
+ if(callId&&callId!==data.id)accepted=false;
+ phase=data.state;callId=data.id;
+ if(phase!=='ready')kind=data.kind==='voice'?'voice':'video';
  $('login').hidden=$('hint').hidden=true;$('line').hidden=false;
  contacts(data);$('join').hidden=['calling','live'].includes(phase)||(phase==='ready'&&!!data.contacts);
- $('join').textContent=phase==='incoming'?'Answer video call':'Call '+data.peer;
+ $('join').textContent=phase==='incoming'?'Answer '+kind+' call':'Call '+data.peer;
  $('cancel').hidden=phase==='ready';
  $('cancel').textContent=phase==='incoming'?'Decline':'Cancel';
  $('logout').hidden=phase!=='ready';
  document.querySelector('h1').textContent=phase==='incoming'?data.peer+' is calling':phase==='calling'?'Calling '+data.peer+'…':phase==='live'?'Connecting…':'Contacts';
- $('detail').textContent=phase==='ready'?'Tap a name to chat or the camera to call.':phase==='calling'?'Waiting for an answer…':'Camera and microphone will be used.';
+ $('detail').textContent=phase==='ready'?'Tap a name to chat, or choose voice or video.':phase==='calling'?'Waiting for an answer…':kind==='voice'?'Voice call · Microphone only':'Video call · Camera and microphone';
  syncRec(data);if(prior!==phase)statusMsg(phase==='ready'?(prior==='calling'?'No answer or call declined.':'Call ended.'):'');
  if(phase!=='live'&&phase!=='calling')accepted=false;
- if(phase==='live'&&!active&&!connecting){token=data.token;if(accepted)startCall();else{$('join').hidden=false;$('join').textContent='Resume video call';$('cancel').hidden=false}}
+ if(phase==='live'&&!active&&!connecting){token=data.token;if(accepted)startCall();else{$('join').hidden=false;$('join').textContent='Resume '+kind+' call';$('cancel').hidden=false}}
  if(phase!=='live'&&active)await leave(false);
  }catch{statusMsg('Connection interrupted. Retrying…')}finally{busy=false}
 }
@@ -274,12 +293,12 @@ function attach(id,track){
 function render(){
  if(!active)return;
  const peer=meeting.participants.joined.toArray()[0],self=meeting.self;
- attach('me',self.videoEnabled&&self.videoTrack);
- attach('them',peer?.videoEnabled&&peer.videoTrack);
+ attach('me',kind!=='voice'&&self.videoEnabled&&self.videoTrack);
+ attach('them',kind!=='voice'&&peer?.videoEnabled&&peer.videoTrack);
  attach('sound',peer?.audioEnabled&&peer.audioTrack);
  $('empty').hidden=!$('them').hidden;
- $('empty').textContent=peer?'Camera off':'Waiting for the other phone';
- $('state').textContent=peer?'Connected · '+peer.name:'You are in the room';
+ $('empty').textContent=peer?(kind==='voice'?'Voice call · '+peer.name:'Camera off'):'Waiting for the other phone';
+ $('state').textContent=peer?'Connected · '+peer.name:'Connecting…';
  $('mic').textContent=self.audioEnabled?'Mute':'Unmute';
  $('cam').textContent=self.videoEnabled?'Camera off':'Camera on';
 }
@@ -299,8 +318,11 @@ $('end').onclick=leave;window.addEventListener('pagehide',()=>{if(active||connec
 async function startCall(){connecting=true;
  $('join').disabled=true;statusMsg('Connecting…');
  try{
- const m=await RealtimeKitClient.init({authToken:token,defaults:{audio:true,video:true}});
- if(phase!=='live'){m.self.audioTrack?.stop();m.self.videoTrack?.stop();await m.leave();return}meeting=m;
+ const isVoice=kind==='voice',expected=callId;
+ for(const el of ['cam','fit','rec'])$(el).hidden=isVoice;
+ const m=await RealtimeKitClient.init({authToken:token,defaults:{audio:true,video:!isVoice}});
+ if(isVoice&&m.self.videoEnabled)await m.self.disableVideo();
+ if(phase!=='live'||expected!==callId){m.self.audioTrack?.stop();m.self.videoTrack?.stop();await m.leave();return}meeting=m;
  m.self.on('roomLeft',()=>{if(meeting===m){update("end");stop();meeting=null;statusMsg('Call ended.')}});
  await m.join();if(meeting!==m||phase!=='live'){await leave(false);return}
  active=true;$('intro').hidden=true;$('call').hidden=false;statusMsg('');

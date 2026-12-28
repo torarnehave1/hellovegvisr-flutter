@@ -14,7 +14,7 @@
 #thread .top small{display:block;font-size:13px}
 #thread button,#tabs button{min-height:44px;width:auto;background:transparent;color:#b4f4df;padding:8px;display:grid;place-items:center}
 #thread #returnList{font:36px/28px system-ui;width:44px}
-#thread #videoChat{margin-left:auto;width:44px}
+#thread #voiceChat{margin-left:auto;width:44px}#thread #videoChat{width:44px}#thread .top{gap:6px}#thread .top small{font-size:12px}
 #timeline{padding:12px 14px 20px;overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0}
 .bubble{background:#25424f;width:fit-content;max-width:84%;border-radius:17px 17px 17px 5px;padding:9px 13px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .mine{margin-left:auto;background:#13594f;border-radius:17px 17px 5px 17px}
@@ -37,7 +37,7 @@
 #contacts .person .who{display:block;text-align:left;background:transparent;color:white;font-size:17px;padding:0;flex:1;min-width:0;overflow:hidden}
 #contacts small{text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-weight:400}
 #contacts .person{gap:12px}
-#contacts .person .dial{width:46px}
+#contacts .person .dial{width:44px;flex-shrink:0}#contacts .person{gap:7px}#contacts .person .who{text-align:left}#contacts .person .who small{text-align:left}
 </style></head><body><main>
 <header><strong>Hallo Vegvisr</strong><a href="/" id="back">Back to Hallo</a></header>
 <section id="intro"><svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="#9de6d4" stroke-width="3"><rect x="3" y="12" width="32" height="32" rx="8"/><path d="M35 24 52 15V41L35 32Z"/></svg>
@@ -51,7 +51,7 @@
  <div class="top">
   <button id="returnList" aria-label="Back to contacts">‹</button>
   <div><strong id="peerName"></strong><small>Private conversation</small></div>
-  <button id="videoChat" aria-label="Start video call"></button>
+  <button id="voiceChat" aria-label="Start voice call"></button><button id="videoChat" aria-label="Start video call"></button>
  </div>
  <div id="timeline" aria-label="Messages"></div>
  <small id="chatError" role="status"></small>
@@ -62,4 +62,4 @@
 </section>
 <div id="call" hidden><div id="stage"><span id="empty">Waiting for the other phone</span><video id="them" playsinline autoplay muted></video><audio id="sound" autoplay></audio><video id="me" playsinline autoplay muted></video></div>
 <p id="state" aria-live="polite"></p><button hidden id="play">Tap to hear audio</button><button id="fit">Fit</button><div id="consent" hidden>Allow the other phone to record both voices and videos and save a copy? Either person can stop recording.<button id="allow">Allow recording</button><button class="secondary" id="deny">Decline</button></div><div id="toolbar"><span hidden id="badge">● Recording</span><nav><button id="mic">Mute</button><button id="cam">Camera off</button><button id="rec">Record</button><button id="end">End</button></nav></div></div>
-<p role="status" id="status"></p><a hidden id="save">Save recording</a></main><script src="/call/sdk.js"></script><script src="/call/client.js?v=11"></script></body></html>
+<p role="status" id="status"></p><a hidden id="save">Save recording</a></main><script src="/call/sdk.js"></script><script src="/call/client.js?v=12"></script></body></html>

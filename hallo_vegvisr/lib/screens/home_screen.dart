@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import '../widgets/vegvisr_logo.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -168,7 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return 'HV';
   }
 
-  /// Build the logo widget - uses mobileAppLogo if available, then logoUrl, otherwise default SVG
+  /// Build the logo widget - uses mobileAppLogo if available, then logoUrl, otherwise the Vegvisr mark
   Widget _buildLogo() {
     final logoUrl = _branding.effectiveMobileLogoUrl;
     if (_branding.hasCustomBranding && logoUrl != null) {
@@ -180,11 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
             width: 140,
             fit: BoxFit.contain,
             placeholder: (context, url) => const CircularProgressIndicator(),
-            errorWidget: (context, url, error) => SvgPicture.asset(
-              'assets/Black.svg',
-              width: 140,
-              semanticsLabel: 'Vegvisr logo',
-            ),
+            errorWidget: (context, url, error) => const VegvisrLogo(size: 140),
           ),
           // Show platform tag below the branded logo
           const SizedBox(height: 8),
@@ -199,11 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       );
     }
-    return SvgPicture.asset(
-      'assets/Black.svg',
-      width: 140,
-      semanticsLabel: 'Vegvisr logo',
-    );
+    return const VegvisrLogo(size: 140);
   }
 
   @override

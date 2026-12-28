@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import '../widgets/vegvisr_logo.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../services/auth_service.dart';
@@ -163,11 +163,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     color: const Color(0xFF0F172A),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: SvgPicture.asset(
-                    'assets/Black.svg',
-                    width: 120,
-                    semanticsLabel: 'Vegvisr logo',
-                  ),
+                  child: const VegvisrLogo(size: 120),
                 ),
                 const SizedBox(height: 24),
                 const Text(

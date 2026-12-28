@@ -91,6 +91,12 @@ const request=(i,action,params={})=>api(i,'line',{action,protocol:2,...params})
 assert.equal((await request(1,'users')).status,403)
 assert.equal((await request(1,'addUser',{phone:'00000003',name:'T'})).status,403)
 assert.equal((await request(0,'setActive',{target:0,enabled:false})).status,400)
+env.MANAGERS='[0,1]'
+for(const i of [0,1]){
+ assert.equal((await request(i,'users')).users.filter(u=>u.admin).length,2)
+ assert.equal((await request(i,'status')).canConnect,true)
+ assert.equal((await request(i,'setActive',{target:1-i,enabled:false})).status,400)
+}
 let calls=0
 global.fetch=async (url,o)=>{
  calls++
@@ -101,7 +107,9 @@ for(const i of [2,3]){
  const phone='0000000'+(i+1)
  assert.equal((await api(i,'send',{phone})).status,403)
  const old=calls
- const user=await request(0,'addUser',{phone,name:'Tester '+i})
+ const contact=await request(0,'connect',{phone,name:'Tester '+i})
+ assert.equal(contact.added,true)
+ const user=await request(0,'users')
  assert.equal(calls,old)
  assert.equal(user.users.at(-1).verified,false)
  assert.equal((await request(0,'addUser',{phone,name:'Duplicate'})).status,409)
@@ -114,7 +122,20 @@ for(const i of [2,3]){
  assert.equal((await request(i,'history',{target:0})).entries.length,0)
 }
 assert.equal((await request(2,'dial',{target:3})).status,403)
+assert.equal((await request(2,'status')).canConnect,false)
+assert.equal((await request(2,'connect',{phone:'+4700000004'})).status,403)
+assert.equal((await request(2,'connect',{phone:'+4700000005',name:'No'})).status,403)
+assert.equal((await request(1,'connect',{phone:'+4700000005',name:'Added on iPhone'})).added,true)
+assert.equal((await request(0,'connect',{phone:'+4700000005',name:'Existing'})).added,true)
+assert.equal((await request(0,'users')).users.length,5)
+assert.equal((await request(1,'connect',{phone:'+4700000003'})).verified,true)
+assert.equal((await request(2,'history',{target:1})).entries.length,0)
+// Future opt-in allows only linking existing approved contacts.
+env.SELF_SERVICE_CONTACTS='true'
 assert.equal((await request(2,'connect',{phone:'+4700000004'})).status,200)
+assert.equal((await request(2,'connect',{phone:'+4700000006'})).status,404)
+assert.equal((await request(2,'addUser',{phone:'+4700000006',name:'No'})).status,403)
+delete env.SELF_SERVICE_CONTACTS
 assert.equal((await request(2,'dial',{target:3})).status,503)
 assert.equal((await request(2,'message',{target:3,nonce:crypto.randomUUID(),body:'Only for 3'})).status,200)
 assert.equal((await request(3,'history',{target:2})).entries[0].body,'Only for 3')

@@ -126,7 +126,8 @@ export class PilotLine {
  const slot=users.findIndex((u,i)=>{const s=db.get('s'+i);return u.enabled&&s&&s.sid===key&&s.until>now});
  const self=users[slot];
  if(!self||(userId!==undefined&&self.uid!==userId))return fail(401);
- const admin=admins.includes(slot);
+ const admin=slot<2&&admins.includes(slot);
+ const canConnect=admin||this.env.SELF_SERVICE_CONTACTS==='true';
  const linked=i=>Number.isInteger(i)&&self.links.includes(i)&&users[i]?.enabled;
  const members=(a,b)=>[a,b].sort((x,y)=>x-y);
  const prefix=ids=>'dm:'+JSON.stringify(ids.map(i=>users[i].uid))+':';
@@ -153,15 +154,29 @@ export class PilotLine {
  if(action==='logout'){
    db.delete('push'+slot);db.delete('s'+slot);finish(c,c?.from===slot?'cancelled':'declined');return ok();
  }
- if(['users','addUser','setActive'].includes(action)){
+ if(action==='connect'){
+   if(!canConnect)return fail(403);
+   if(!full)return fail(400,'Enter a Norwegian mobile number.');
+   if(member===slot)return fail(400,'This is your own number.');
+   if(member>=0){
+     if(!users[member].enabled)return fail(409,admin?'Reactivate this person in Manage users.':'No approved contact found.');
+     if(!linked(member)){
+       self.links.push(member);users[member].links.push(slot);db.put('members',users);
+     }
+     return ok({added:true,verified:!!users[member].uid});
+   }
+   if(!admin)return fail(404,'No approved contact found.');
+ }
+ if(['users','addUser','setActive','connect'].includes(action)){
    if(!admin)return fail(403);
-   if(action==='addUser'){
+   if(action==='addUser'||action==='connect'){
      const label=typeof name==='string'?name.trim():'';
      if(!label||label.length>48||!full)return fail(400,'Enter a name and a Norwegian mobile number.');
      if(member>=0)return fail(409,'Already listed. Reactivate the user if needed.');
      const index=users.length;
      users.push({label,phone:full,enabled:true,uid:null,links:[slot]});
      self.links.push(index);db.put('members',users);
+     if(action==='connect')return ok({added:true,verified:false});
    }
    if(action==='setActive'){
      if(!Number.isInteger(target)||!users[target]||admins.includes(target)||typeof enabled!=='boolean')return fail(400);
@@ -169,11 +184,6 @@ export class PilotLine {
      if(!enabled){finish(current(target),'cancelled');db.delete('s'+target);db.delete('push'+target)}
    }
    return ok({users:users.map((u,i)=>({id:i,name:u.label,phone:u.phone,enabled:u.enabled,verified:!!u.uid,admin:admins.includes(i)}))});
- }
- if(action==='connect'){
-   if(member<0||member===slot||!users[member].enabled)return fail(404,'No approved contact found.');
-   if(!linked(member)){self.links.push(member);users[member].links.push(slot);db.put('members',users)}
-   return ok();
  }
  if(action==='peek')return ok({admin,incoming:c&&!c.live&&c.from!==slot?c.id:null});
  if(action==='subscribe')db.put('push'+slot,subscription);
@@ -231,7 +241,7 @@ export class PilotLine {
    const u=users[i],head=i!==slot&&u.uid?db.get(prefix(members(slot,i))+'head')||0:0;
    return {id:i,self:i===slot,label:u.label,suffix:u.phone.slice(-4),verified:!!u.uid,head,calling:!!this.env.REALTIME||Math.max(slot,i)<2};
  });
- return ok({slot,admin,contacts,peerId,peer:users[peerId]?.label,head:contacts.find(x=>x.id===chosen)?.head||0,
+ return ok({slot,admin,canConnect,contacts,peerId,peer:users[peerId]?.label,head:contacts.find(x=>x.id===chosen)?.head||0,
    kind:c?.kind||'video',alerts:!!db.get('push'+slot),rec:c?.rec,id:c?.id,
    token:c?.live?(c.members[1]<2?legacy.tokens[slot]:c.tokens[slot]):undefined,
    state:!c?'ready':c.live?'live':c.from===slot?'calling':'incoming'});

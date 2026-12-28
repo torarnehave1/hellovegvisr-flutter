@@ -159,6 +159,7 @@ window.visualViewport?.addEventListener('scroll',fitChat);
 fitChat();
 
 let selected=null,directory=[],signature='',revision=0;
+let manager=false,managing=false;
 const drafts=new Map();
 function selectPerson(person){
  if(selected!==person.id){
@@ -199,12 +200,13 @@ async function manage(data){
 }
 $('settingsClose').onclick=()=>settings(false);
 async function showPeople(admin){
+ managing=admin;
  settings(true);
- $('personName').hidden=!admin;$('personName').required=admin;
+ $('personName').hidden=!manager;$('personName').required=manager;
  $('peopleTitle').textContent=admin?'Manage users':'Add contact';
- $('peopleHint').textContent=admin?'Add a tester with a Norwegian number. Share the link yourself. No SMS is sent.':'Enter another approved tester’s phone number. You will both appear in each other’s contacts.';
- $('addPerson').textContent=admin?'Add user':'Add contact';
- $('inviteLink').hidden=!admin;
+ $('peopleHint').textContent=admin?'Manage access to private chats and calls. New testers can sign in with a Norwegian mobile number.':manager?'Saving a new number also approves that person for private chat. Share the Hallo link yourself. No SMS is sent.':'Enter another approved tester’s phone number. You will both appear in each other’s contacts.';
+ $('addPerson').textContent=admin?'Add user':'Save contact';
+ $('inviteLink').hidden=!manager;
  $('members').replaceChildren();$('peopleForm').reset();
  if(admin)try{await manage({action:'users'})}catch(e){$('peopleStatus').textContent=e.message}
 }
@@ -220,12 +222,15 @@ $('peopleForm').onsubmit=async e=>{
  const phone=$('personPhone').value;
  $('addPerson').disabled=true;
  try{
-   if(!$('personName').hidden){
+   if(managing){
      await manage({action:'addUser',name:$('personName').value,phone});
      $('peopleStatus').textContent='Added. Ask them to sign in and verify under Contacts.';
      $('peopleForm').reset();
    }else{
-     await chatRequest({action:'connect',phone});settings(false);statusMsg('Contact added.');update();
+     const result=await chatRequest({action:'connect',phone,name:$('personName').value});
+     $('peopleForm').reset();
+     $('peopleStatus').textContent=result.verified?'Contact saved. Tap Done to chat.':'Contact saved. Share the Hallo link and ask them to verify their number in Contacts.';
+     update();
    }
  }catch(error){$('peopleStatus').textContent=error.message}
  finally{$('addPerson').disabled=false}
@@ -249,8 +254,9 @@ function contacts(data){
  display();
  const list=$('contacts');
  list.hidden=!ready;
- $('manageUsers').hidden=!ready||!data.admin;
- $('addContact').hidden=!ready;
+ manager=!!data.admin;
+ $('manageUsers').hidden=!ready||!manager;
+ $('addContact').hidden=!ready||!(manager||data.canConnect);
  $('tabs').children[1].disabled=$('tabs').children[2].disabled=!current;
  $('alerts').hidden=!ready||!data.publicKey;
  publicKey=data.publicKey;
@@ -345,7 +351,7 @@ async function update(action='status'){
  $('cancel').textContent=phase==='incoming'?'Decline':'Cancel';
  $('logout').hidden=phase!=='ready';
  document.querySelector('h1').textContent=phase==='incoming'?data.peer+' is calling':phase==='calling'?'Calling '+data.peer+'…':phase==='live'?'Connecting…':'Contacts';
- $('detail').textContent=phase==='ready'?'Tap a name to chat, or choose voice or video.':phase==='calling'?'Waiting for an answer…':kind==='voice'?'Voice call · Microphone only':'Video call · Camera and microphone';
+ $('detail').textContent=phase==='ready'?(directory.some(p=>p.calling)?'Tap a name to chat, or choose voice or video.':'Tap a name to open a private chat.'):phase==='calling'?'Waiting for an answer…':kind==='voice'?'Voice call · Microphone only':'Video call · Camera and microphone';
  syncRec(data);if(prior!==phase)statusMsg(phase==='ready'?(prior==='calling'?'No answer or call declined.':'Call ended.'):'');
  if(phase!=='live'&&phase!=='calling')accepted=false;
  if(phase==='live'&&data.token&&!active&&!connecting){token=data.token;if(accepted)startCall();else{$('join').hidden=false;$('join').textContent='Resume '+kind+' call';$('cancel').hidden=false}}

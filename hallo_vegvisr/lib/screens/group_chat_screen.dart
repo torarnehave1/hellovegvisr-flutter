@@ -1,3 +1,4 @@
+import '../widgets/call_contacts.dart';
 import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -1645,6 +1646,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     return Scaffold(
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
+        actions: const [CallContacts()],
         backgroundColor: const Color(0xFF4f6d7a),
         foregroundColor: Colors.white,
         leading: IconButton(

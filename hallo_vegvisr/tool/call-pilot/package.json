@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"build":"esbuild push-entry.js --bundle --format=esm --platform=browser --minify --outfile=webpush.js && node build.mjs","test":"npm run build && node test9.mjs"},"dependencies":{"@block65/webcrypto-web-push":"2.0.0","@cloudflare/realtimekit":"2.2.0","esbuild":"0.25.12"}}

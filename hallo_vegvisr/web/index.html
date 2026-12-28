@@ -46,6 +46,18 @@
       setTimeout(dismiss, 12000);
     }
   </script>
+  <script>
+    if (location.hostname === 'hallo.vegr.ai') {
+      const bridge = document.createElement('script');
+      bridge.src = '/call/bridge.js';
+      const ready = new Promise(resolve => {
+        bridge.onload = () => resolve(true);
+        bridge.onerror = () => resolve(false);
+      });
+      window.halloCalls = async (...args) => await ready && !!window.callContacts && window.callContacts(...args);
+      document.head.append(bridge);
+    }
+  </script>
   <script src="chat-alerts.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

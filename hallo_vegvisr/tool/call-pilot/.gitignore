@@ -1,0 +1,4 @@
+node_modules/
+webpush.js
+worker.js
+sdk.txt

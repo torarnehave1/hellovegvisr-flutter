@@ -1,3 +1,4 @@
+import 'call_stub.dart' if (dart.library.js_interop) 'call_web.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -149,6 +150,7 @@ class AuthService {
   }
 
   Future<void> logout() async {
+    await halloCalls('logout', '').timeout(const Duration(seconds: 3), onTimeout: () => false);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('user_id');
     await prefs.remove('user_email');

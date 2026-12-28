@@ -1,3 +1,4 @@
+import '../widgets/call_contacts.dart';
 import '../services/web_brand.dart';
 import '../services/web_alerts_stub.dart'
     if (dart.library.js_interop) '../services/web_alerts.dart';
@@ -220,6 +221,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       key: _scaffoldKey,
       appBar: AppBar(
+        actions: const [CallContacts()],
         backgroundColor: appBarColor,
         foregroundColor: Colors.white,
         title: Text(appTitle),
@@ -437,6 +439,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     context.push('/my-graphs');
                   },
                 ),
+                const CallContacts(drawer: true),
                 _buildDrawerItem(
                   icon: Icons.chat_bubble_outline,
                   title: 'Group Chats',

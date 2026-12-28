@@ -1,3 +1,4 @@
+import '../widgets/call_contacts.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -243,6 +244,7 @@ class _GroupChatListScreenState extends State<GroupChatListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        actions: const [CallContacts()],
         backgroundColor: const Color(0xFF4f6d7a),
         foregroundColor: Colors.white,
         title: const Text('Chats'),

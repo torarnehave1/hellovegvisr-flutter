@@ -31,7 +31,125 @@ addEventListener('pagehide',cancelOTP);
 const embedded=parent!==window;
 const appUser=()=>embedded?(JSON.parse(localStorage.getItem('flutter.user_id'))||''):undefined;
 let alerts=false,publicKey,changing=false;
+let view='Contacts',me,peer,head=-1,loading=false,older=false,attempt;
+const rows=new Map();
+const camera='<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="1" y="5" width="15" height="14" rx="3"/><path d="M18 9L23 6V18L18 15Z"/></svg>';
+const timeline=$('timeline'),draft=$('draft');
+const dial=()=>{if(phase==='ready'&&!busy)$('join').click()};
+$('videoChat').innerHTML=camera;
+$('videoChat').onclick=dial;
+function display(){
+ const ready=phase==='ready'&&verified;
+ $('thread').hidden=!ready||!['Chat','Calls'].includes(view);
+ $('tabs').hidden=!ready;
+ $('composer').hidden=view==='Calls';
+ $('peerName').textContent=view==='Calls'?'Calls · '+peer:peer;
+ for(const el of $('tabs').children)el.setAttribute('aria-pressed',String(el.textContent===view));
+ if(ready)document.querySelector('h1').textContent='Contacts';
+}
+function navigate(to){
+ view=to;
+ display();
+ renderThread(true);
+ if(!$('thread').hidden)refresh();
+}
+$('returnList').onclick=()=>navigate('Contacts');
+for(const el of $('tabs').children)el.onclick=()=>navigate(el.textContent);
+function element(tag,cls,text){
+ const e=document.createElement(tag);e.className=cls;e.textContent=text;return e;
+}
+function describe(item){
+ if(item.kind==='text')return item.body;
+ if(item.outcome==='completed')return item.from===me?'Outgoing video call':'Incoming video call';
+ if(item.outcome==='missed'&&item.from===me)return 'No answer';
+ return item.outcome[0].toUpperCase()+item.outcome.slice(1)+' video call';
+}
+function renderThread(force=false,prepend=false){
+ const entries=[...rows.values()].sort((a,b)=>a.seq-b.seq);
+ const last=entries.at(-1);
+ if($('preview'))$('preview').textContent=last?describe(last).replace(/\s+/g,' '):'Open private chat';
+ if($('thread').hidden)return;
+ const prev=timeline.scrollHeight,scroll=timeline.scrollTop;
+ const bottom=prev-scroll-timeline.clientHeight<70;
+ timeline.replaceChildren();
+ if(older){
+   const more=element('button','','Load earlier');more.id='older';
+   more.onclick=()=>refresh(entries[0].seq);
+   timeline.append(more);
+ }
+ let day='',count=0;
+ for(const item of entries){
+   if(view==='Calls'&&item.kind!=='video')continue;
+   const when=new Date(item.at),date=when.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+   if(day!==date){day=date;timeline.append(element('div','day',day))}
+   const time=when.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+   const mine=item.from===me?' mine':'';
+   if(item.kind==='video'){
+     const card=element('button','bubble event '+item.outcome+mine,'');
+     const label=element('div','',describe(item));
+     const duration=item.outcome==='completed'?' · '+Math.floor(item.seconds/60)+':'+String(item.seconds%60).padStart(2,'0'):'';
+     label.append(element('small','',time+duration+' · Call again'));
+     card.innerHTML=camera;card.prepend(label);card.onclick=dial;timeline.append(card);
+   }else{
+     const msg=element('div','bubble'+mine,item.body);
+     msg.append(element('time','',time));timeline.append(msg);
+   }
+   count++;
+ }
+ if(!count)timeline.append(element('div','day',view==='Calls'?'No calls in this history':'Start a conversation with '+peer));
+ timeline.scrollTop=prepend?scroll+timeline.scrollHeight-prev:force||bottom?timeline.scrollHeight:scroll;
+}
+async function chatRequest(data){
+ const r=await fetch('/call/line',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,userId:appUser()})});
+ if(!r.ok)throw Error();
+ return r.json();
+}
+function merge(data,prepend=false){
+ const first=data.entries[0]?.seq;
+ if(first&&(!rows.size||first<=Math.min(...rows.keys())||first>head+1))older=data.older;
+ if(!prepend&&first>head+1&&head>=0)rows.clear();
+ for(const entry of data.entries)rows.set(entry.seq,entry);
+ head=Math.max(head,data.head);
+ renderThread(false,prepend);
+}
+async function refresh(before){
+ if(loading||!verified)return;
+ loading=true;
+ try{
+   const data=await chatRequest({action:'history',before});
+   if(before||data.head>=head)merge(data,!!before);
+   if($('chatError').textContent.startsWith('Unable to load'))$('chatError').textContent='';
+ }catch{$('chatError').textContent='Unable to load messages. Try again.'}
+ finally{loading=false}
+}
+draft.oninput=()=>{draft.style.height='auto';draft.style.height=draft.scrollHeight+'px'};
+$('composer').onsubmit=async e=>{
+ e.preventDefault();
+ const body=draft.value.trim();
+ if(!body||$('sendText').disabled)return;
+ if(attempt?.body!==body)attempt={body,nonce:crypto.randomUUID()};
+ $('sendText').disabled=true;
+ try{
+   const result=await chatRequest({action:'message',...attempt});
+   attempt=null;
+   if(draft.value.trim()===body){draft.value='';draft.oninput()}
+   $('chatError').textContent='';
+   merge(result);timeline.scrollTop=timeline.scrollHeight;
+ }catch{$('chatError').textContent='Message not confirmed. Tap send to retry.'}
+ finally{$('sendText').disabled=false}
+};
+function fitChat(){
+ const vv=window.visualViewport;
+ if(vv){$('thread').style.height=vv.height+'px';$('thread').style.top=vv.offsetTop+'px'}
+}
+window.visualViewport?.addEventListener('resize',fitChat);
+window.visualViewport?.addEventListener('scroll',fitChat);
+fitChat();
+
 function contacts(data){
+ me=data.slot;peer=data.peer;
+ if(data.head!==head&&phase==='ready')refresh();
+ display();
  const list=$('contacts');
  list.hidden=phase!=='ready'||!data.contacts;
  $('alerts').hidden=phase!=='ready'||!data.publicKey;
@@ -46,7 +164,13 @@ function contacts(data){
   row.querySelector('strong').textContent=person.label+(person.self?' · You':'');
   row.querySelector('small').textContent='+47 •••• '+person.suffix;
   if(!person.self){
-   const button=document.createElement('button');
+   const who=document.createElement('button');
+   who.className='who';who.onclick=()=>navigate('Chat');
+   const info=row.querySelector('div');
+   who.append(...info.childNodes);info.replaceWith(who);
+   who.querySelector('small').id='preview';
+   who.querySelector('small').textContent='Open private chat';
+   const button=document.createElement('button');button.className='dial';
    button.setAttribute('aria-label','Video call '+person.label);
    button.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="1" y="5" width="15" height="14" rx="3"/><path d="M18 9L23 6V18L18 15Z"/></svg>';
    button.onclick=()=>{if(phase==='ready'&&!busy)$('join').click()};
@@ -79,6 +203,7 @@ if(embedded){
  document.querySelector('h1').textContent='Contacts';
  $('back').onclick=async e=>{
   e.preventDefault();
+  if(!$('thread').hidden){navigate('Contacts');return}
   if(active||connecting||busy)return;
   if(phase!=='ready')await update('end');
   parent.postMessage('hallo-close',location.origin);
@@ -93,7 +218,8 @@ async function update(action='status'){
  if(res.status===401||action==='logout'){
  if(verified){stop();meeting?.leave().catch(()=>{});location.reload()}return
  }
- if(!res.ok){if(res.status===410){stop();meeting?.leave().catch(()=>{});verified=false;statusMsg('This pilot has expired.');return}statusMsg('Could not reach the call service.');return}
+ if(res.status===409){accepted=false;statusMsg('No private rooms left in this pilot. Chat is still available.');$('chatError').textContent='No private rooms left. Chat is still available.';return}
+ if(!res.ok){if(res.status===410){stop();$('thread').hidden=true;$('line').hidden=true;meeting?.leave().catch(()=>{});verified=false;statusMsg('This pilot has expired.');return}statusMsg('Could not reach the call service.');return}
  const data=await res.json();
  verified=true;
  const prior=phase;phase=data.state;callId=data.id;
@@ -104,7 +230,7 @@ async function update(action='status'){
  $('cancel').textContent=phase==='incoming'?'Decline':'Cancel';
  $('logout').hidden=phase!=='ready';
  document.querySelector('h1').textContent=phase==='incoming'?data.peer+' is calling':phase==='calling'?'Calling '+data.peer+'…':phase==='live'?'Connecting…':'Contacts';
- $('detail').textContent=phase==='ready'?'Tap the camera to make a private video call.':phase==='calling'?'Waiting for an answer…':'Camera and microphone will be used.';
+ $('detail').textContent=phase==='ready'?'Tap a name to chat or the camera to call.':phase==='calling'?'Waiting for an answer…':'Camera and microphone will be used.';
  syncRec(data);if(prior!==phase)statusMsg(phase==='ready'?(prior==='calling'?'No answer or call declined.':'Call ended.'):'');
  if(phase!=='live'&&phase!=='calling')accepted=false;
  if(phase==='live'&&!active&&!connecting){token=data.token;if(accepted)startCall();else{$('join').hidden=false;$('join').textContent='Resume video call';$('cancel').hidden=false}}
@@ -162,7 +288,7 @@ function stop(){finish();recState=null;
  active=false;clearInterval(interval);
  for(const track of [meeting?.self?.audioTrack,meeting?.self?.videoTrack])track?.stop();
  for(const id of ['me','them','sound'])$(id).srcObject=null;
- $('call').hidden=true;$('intro').hidden=false;$('join').disabled=false;
+ $('call').hidden=true;$('intro').hidden=false;if(!$('save').hidden)navigate('Contacts');$('join').disabled=false;
 }
 async function leave(notify=true){
  if(notify&&phase==='live')update('end');
@@ -242,7 +368,7 @@ function recordCall(){
  if(!chunks.length)return;
  const save=$('save'),mp4=(r.mimeType||type||'').includes('mp4');
  save.href=URL.createObjectURL(new Blob(chunks,{type:mp4?'video/mp4':'video/webm'}));
- save.download='Hallo-'+Date.now()+(mp4?'.mp4':'.webm');save.hidden=false;
+ save.download='Hallo-'+Date.now()+(mp4?'.mp4':'.webm');save.hidden=false;if(!active)navigate('Contacts');
  statusMsg('Save your recording after the call, before closing this page.');
  };
  r.onerror=()=>cancelRec();

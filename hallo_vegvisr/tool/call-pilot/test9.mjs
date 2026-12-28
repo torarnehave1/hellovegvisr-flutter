@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 const kv=new Map();kv.put=kv.set
 const line=new PilotLine({storage:{kv}})
 const pass={limit:async()=>({success:true})},env={LINE:{idFromName:()=>1,get:()=>({fetch:(u,o)=>line.fetch(new Request(u,o))})},LIMIT:pass,SEND:pass,TEST:JSON.stringify({phones:['+4700000001','+4700000002'],tokens:['a','b'],until:'2099-01-01'})}
+env.ACCOUNTS='[\"one\",\"two\"]';line.env=env
 global.fetch=async (url,o)=>{let {phone,code,halloCallWebOtp}=JSON.parse(o.body);return Response.json({phone,success:code==='999999'||halloCallWebOtp===true,user_id:'dummy'})}
 let cookies=['','']
 async function api(i,path,params){
@@ -52,6 +53,35 @@ assert.equal((await action(0,'answer')).token,'a')
 assert.equal((await action(1,'status')).token,'b')
 assert.equal((await action(1,'requestRec')).rec.ok,false);assert.equal((await action(1,'acceptRec')).rec.ok,false);assert.equal((await action(0,'acceptRec')).rec.ok,true);assert.equal((await action(0,'stopRec')).rec,undefined)
 assert.equal((await action(1,'end')).state,'ready')
+const history=async i=>api(i,'line',{action:'history'})
+const before=(await history(1)).entries
+assert.deepEqual(before.map(x=>x.outcome),['declined','completed'])
+const msg={action:'message',nonce:crypto.randomUUID(),body:'Hello',from:1}
+assert.equal((await api(0,'line',{...msg,userId:'two'})).status,401)
+await api(0,'line',msg);await api(0,'line',msg)
+assert.equal((await history(1)).entries.length,3)
+assert.equal((await history(1)).entries.at(-1).from,0)
+assert.equal((await history(1)).entries.at(-1).body,'Hello')
+await action(0,'dial');await action(0,'end')
+assert.equal((await history(1)).entries.at(-1).outcome,'cancelled')
+await action(1,'dial');kv.get('line').expires=Date.now()-1
+assert.equal((await history(0)).entries.at(-1).outcome,'missed')
+for(let i=0;i<31;i++)await api(1,'line',{...msg,nonce:crypto.randomUUID()})
+assert.equal((await history(0)).entries.length,30)
+assert.equal((await api(0,'line',{action:'history',before:7})).entries.length,6)
+env.ROOMS=JSON.stringify([{id:'A',tokens:['a0','a1']},{id:'B',tokens:['b0','b1']}])
+await action(0,'dial');await action(1,'end')
+for(const prefix of ['a','b']){
+ await action(0,'dial')
+ const answer=await action(1,'answer')
+ assert.equal(answer.token,prefix+'1')
+ assert.equal(answer.room,undefined)
+ assert.equal((await action(0,'status')).token,prefix+'0')
+ await action(1,'end')
+}
+assert.equal((await action(0,'dial')).status,409)
+assert.equal((await history(1)).status,200)
 await action(0,'logout')
+assert.equal((await history(0)).status,401)
 assert.equal((await action(0,'status')).status,401)
 console.log("PASS")

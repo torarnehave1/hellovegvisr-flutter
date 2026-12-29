@@ -6,6 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../services/auth_service.dart';
 import '../services/push_notification_service.dart';
 import '../services/invitation_service.dart';
+import '../services/phone_countries.dart';
 import '../main.dart' show firebaseInitialized;
 
 class LoginScreen extends StatefulWidget {
@@ -21,6 +22,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _authService = AuthService();
   final _pushService = PushNotificationService();
 
+  PhoneCountry _country = phoneCountries.first;
   String _step = 'phone'; // 'phone' | 'code'
   bool _loading = false;
   String _error = '';
@@ -50,10 +52,14 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _sendSmsCode() async {
-    final phone = _phoneController.text.trim();
+    final phone = _country.toInternational(_phoneController.text);
 
-    if (phone.isEmpty || phone.length < 8) {
-      setState(() => _error = 'Please enter a valid phone number (8 digits)');
+    if (phone == null) {
+      setState(
+        () => _error =
+            'Please enter a valid phone number for ${_country.name} '
+            '(like ${_country.example})',
+      );
       return;
     }
 
@@ -149,7 +155,9 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Login'),
-        backgroundColor: isSoDesign ? soAccent : Theme.of(context).colorScheme.inversePrimary,
+        backgroundColor: isSoDesign
+            ? soAccent
+            : Theme.of(context).colorScheme.inversePrimary,
       ),
       body: Center(
         child: SingleChildScrollView(
@@ -169,7 +177,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 24),
                 Text(
                   hasWebBrand ? webBrandTitle : 'Hallo Vegvisr',
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -194,24 +205,47 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Norwegian numbers only (+47)',
+                    'Choose your country and enter your mobile number',
                     style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                   ),
                   const SizedBox(height: 24),
+                  DropdownButtonFormField<PhoneCountry>(
+                    initialValue: _country,
+                    decoration: InputDecoration(
+                      labelText: 'Country',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      prefixIcon: const Icon(Icons.public),
+                    ),
+                    items: [
+                      for (final country in phoneCountries)
+                        DropdownMenuItem(
+                          value: country,
+                          child: Text('${country.name} (${country.dialCode})'),
+                        ),
+                    ],
+                    onChanged: _loading
+                        ? null
+                        : (country) => setState(() {
+                            _country = country!;
+                            _error = '';
+                          }),
+                  ),
+                  const SizedBox(height: 16),
                   TextField(
                     controller: _phoneController,
                     decoration: InputDecoration(
-                      hintText: '12345678',
+                      hintText: _country.example,
                       labelText: 'Phone number',
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
                       prefixIcon: const Icon(Icons.phone),
-                      prefixText: '+47 ',
-                      helperText: 'Enter 8 digits without country code',
+                      prefixText: '${_country.dialCode} ',
+                      helperText: 'Enter the number without country code',
                     ),
                     keyboardType: TextInputType.phone,
-                    maxLength: 8,
                     autofocus: true,
                   ),
                   const SizedBox(height: 16),

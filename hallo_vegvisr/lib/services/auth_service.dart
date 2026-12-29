@@ -9,7 +9,7 @@ class AuthService {
   static const String smsApiUrl = 'https://smsgway.vegvisr.org';
 
   /// Send 6-digit SMS verification code to user's phone
-  /// Phone number should be Norwegian format (8 digits or +47...)
+  /// Phone number should include the country code (+47..., +34...)
   Future<Map<String, dynamic>> sendOtpCode(String phone) async {
     // Demo/reviewer bypass: Skip SMS for demo phone number
     if (!kIsWeb && (phone == '+4712003400' || phone == '12003400')) {

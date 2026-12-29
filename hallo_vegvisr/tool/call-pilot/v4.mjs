@@ -78,7 +78,7 @@ export class PilotLine {
  }
  async realtime(path,body){
    const response=await fetch('https://api.cloudflare.com/client/v4/accounts/02058bbc18d35ea67d908c637441d414/realtime/kit/b5e92368-8d5d-4fca-9177-beeb48cca96c/'+path,{
-     method:'POST',redirect:'error',headers:{Authorization:'Bearer '+this.env.REALTIME,'Content-Type':'application/json'},
+     method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+this.env.REALTIME,'Content-Type':'application/json'},
      signal:AbortSignal.timeout(10000),body:JSON.stringify(body)
    });
    const data=await response.json();

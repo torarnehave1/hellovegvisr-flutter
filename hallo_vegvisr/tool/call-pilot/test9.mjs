@@ -143,6 +143,8 @@ assert.equal((await request(0,'history',{target:2})).entries.length,0)
 env.REALTIME='test'
 let meetings=0
 global.fetch=async(url,o)=>{
+ // Workers throw on redirect:'error', which Node accepts.
+ assert.ok(['follow','manual'].includes(o.redirect),'Workers reject redirect: '+o.redirect)
  const req=JSON.parse(o.body)
  if(url.endsWith('/meetings'))return Response.json({success:true,data:{id:'m'+(++meetings)}})
  return Response.json({success:true,data:{token:url.split('/').at(-2)+'-'+req.name}})

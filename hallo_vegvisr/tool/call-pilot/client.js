@@ -172,7 +172,76 @@ function selectPerson(person){
  peer=person.label;
  $('voiceChat').hidden=$('videoChat').hidden=!person.calling;
 }
+// Only the user-selected name and number enter the existing form. The
+// existing submit handler is the sole path for saving a contact.
+const pickContact=$('pickContact'),numberOptions=$('numberOptions'),pickHint=$('pickHint');
+const contactName=$('personName'),contactPhone=$('personPhone');
+let pickerRun=0;
+function phonePicker(){
+ try{
+   if(!window.isSecureContext)return null;
+   if(embedded&&typeof parent.halloPickContact==='function')return ()=>parent.halloPickContact(window);
+   // Standalone /call/ or an earlier same-origin app shell.
+   if(typeof top.navigator.contacts?.select==='function')
+     return ()=>top.navigator.contacts.select(['name','tel'],{multiple:false});
+ }catch{}
+ return null;
+}
+function resetPicker(){
+ pickerRun++;
+ pickContact.disabled=false;
+ numberOptions.replaceChildren();numberOptions.hidden=true;
+ pickHint.hidden=true;pickHint.textContent='';
+}
+function hint(text){pickHint.textContent=text;pickHint.hidden=!text}
+function norwegianNumber(raw){
+ const phone=String(raw).replace(/[\s().\u200e\u200f\u2010-\u2015-]/g,'').replace(/^(?:\+47|0047)/,'');
+ return /^\d{8}$/.test(phone)?'+47'+phone:'';
+}
+function choosePhone(phone){
+ contactPhone.value=phone;
+ numberOptions.replaceChildren();numberOptions.hidden=true;
+ hint(manager&&!contactName.value?'Enter a name, then check the number before saving.':'Check the number before saving.');
+}
+contactPhone.addEventListener('input',()=>{
+ numberOptions.replaceChildren();numberOptions.hidden=true;hint('');
+});
+$('peopleForm').addEventListener('reset',resetPicker);
+pickContact.onclick=async()=>{
+ const select=phonePicker();
+ if(!select||pickContact.disabled||$('addPerson').disabled)return;
+ const run=++pickerRun;
+ pickContact.disabled=true;
+ try{
+   const [person]=await select();
+   if(run!==pickerRun||!person||$('people').hidden)return;
+   $('peopleStatus').textContent='';
+   const numbers=[...new Set((person.tel||[]).map(norwegianNumber).filter(Boolean))];
+   const name=(person.name||[]).find(n=>typeof n==='string'&&n.trim())?.trim()||'';
+   contactName.value=manager?name.slice(0,48):'';
+   contactPhone.value='';
+   numberOptions.replaceChildren();numberOptions.hidden=true;
+   if(!numbers.length){
+     hint('No Norwegian number was shared. Enter an eight-digit number or choose another contact.');
+   }else if(numbers.length===1){
+     choosePhone(numbers[0]);
+   }else{
+     hint('Choose the number you want to save.');
+     for(const number of numbers){
+       const button=element('button','secondary',number.replace(/^(.{3})(..)(..)(..)(..)$/, '$1 $2 $3 $4 $5'));
+       button.type='button';button.onclick=()=>choosePhone(number);
+       numberOptions.append(button);
+     }
+     numberOptions.hidden=false;
+   }
+ }catch(error){
+   if(run===pickerRun&&error?.name!=='AbortError')hint('Could not open phone contacts. Try again or enter the details below.');
+ }finally{
+   if(run===pickerRun)pickContact.disabled=false;
+ }
+};
 function settings(active){
+ if(!active){resetPicker();$('peopleForm').reset()}
  $('people').hidden=!active;
  if(active){$('people').scrollTop=0;$('peopleStatus').textContent=''}
 }
@@ -201,6 +270,7 @@ async function manage(data){
 $('settingsClose').onclick=()=>settings(false);
 async function showPeople(admin){
  managing=admin;
+ pickContact.hidden=!phonePicker();
  settings(true);
  $('personName').hidden=!manager;$('personName').required=manager;
  $('peopleTitle').textContent=admin?'Manage users':'Add contact';
@@ -219,6 +289,7 @@ $('inviteLink').onclick=async()=>{
 };
 $('peopleForm').onsubmit=async e=>{
  e.preventDefault();
+ if(pickContact.disabled||$('addPerson').disabled)return;
  const phone=$('personPhone').value;
  $('addPerson').disabled=true;
  try{

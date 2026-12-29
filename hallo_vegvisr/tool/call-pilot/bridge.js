@@ -3,6 +3,15 @@
  let owner,dialog,pending=false,ignored,epoch=0,verified=false;
  const post=async(path,data)=>fetch('/call/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:data.action==='logout'});
  const current=()=>{try{return JSON.parse(localStorage.getItem('flutter.logged_in'))===true&&JSON.parse(localStorage.getItem('flutter.user_id'))}catch{return null}};
+ // Keep the browser API in the top-level page. This must run synchronously
+ // during the tap inside the same-origin contact form.
+ if(window===top&&window.isSecureContext&&typeof navigator.contacts?.select==='function'){
+   window.halloPickContact=source=>{
+     if(!dialog?.open||dialog.firstChild?.contentWindow!==source||!owner||current()!==owner)
+       throw new DOMException('Contacts closed','AbortError');
+     return navigator.contacts.select(['name','tel'],{multiple:false});
+   };
+ }
  function close(){
    dialog?.close();dialog?.remove();dialog=null;
  }

@@ -21,3 +21,9 @@ New testers are linked only to their inviting administrator. Both founding phone
 PilotLine stores a small pilot roster with stable append-only slots, messages keyed by ordered account pairs, and one busy line per participant. The original pair retains its chat keys and meeting. Newly linked pairs get distinct RealtimeKit meetings on first answer. Participant tokens are minted per call with a 15-minute join window. The same pair can reuse its meeting. Voice calls start with video off. Recording requires consent and is available for video only.
 
 The administrator manages access, not other users' transcripts. Messages are stored on the server and are not end-to-end encrypted. This pilot uses one Durable Object for all pairs and is intended for small groups.
+
+## Android contact picker
+
+Choose from phone contacts requests a single selection with only name and telephone fields. The embedded form synchronously invokes the top-level page during the tap. Unsupported browsers keep the manual form. Numbers are restricted to the existing Norwegian pilot. Selection does not register a tester until the administrator submits the form.
+
+Run `python test_picker.py` with Python Playwright and Chromium installed. This simulates the picker and checks manual entry without sending data outside the test. On Android Chrome also test tapping the picker, cancelling, selecting a contact and confirming the number before saving.
